@@ -1,0 +1,2934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Penalty Superstar: Network Clash</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js for procedural stadium audio (no external audio URLs) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts:Russo One for arcade stadium headers & Inter for clean UI -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Russo+One&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --neon-cyan: #00f0ff;
+            --neon-green: #22ff66;
+            --neon-gold: #ffcc00;
+        }
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at 50% 15%, #0f2859 0%, #061029 65%, #030712 100%);
+            color: #f8fafc;
+            margin: 0;
+            overflow-x: hidden;
+        }
+        .font-arcade {
+            font-family: 'Russo One', sans-serif;
+            letter-spacing: 0.04em;
+        }
+        /* Arcade button styling with 3D bevel, glow & tactile press */
+        .btn-arcade {
+            position: relative;
+            transition: all 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.45), 0 8px 20px rgba(0, 0, 0, 0.35);
+        }
+        .btn-arcade:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.08);
+        }
+        .btn-arcade:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45), 0 3px 8px rgba(0, 0, 0, 0.35);
+        }
+        /* Canvas container responsive styling */
+        #canvasWrapper {
+            position: relative;
+            width: 100%;
+            max-width: 1024px;
+            aspect-ratio: 16 / 10;
+            margin: 0 auto;
+            border-radius: 1rem;
+            overflow: hidden;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7), 0 0 0 2px rgba(56, 189, 248, 0.35);
+            background: #071936;
+        }
+        @media (max-width: 640px) {
+            #canvasWrapper {
+                aspect-ratio: 4 / 3.3;
+                border-radius: 0.75rem;
+            }
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(56, 189, 248, 0.5);
+            border-radius: 9999px;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 12px rgba(34, 255, 102, 0.45); }
+            50% { box-shadow: 0 0 24px rgba(34, 255, 102, 0.9); }
+        }
+        .glow-badge {
+            animation: pulseGlow 2s infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between">
+
+    <!-- TOP HEADER BAR -->
+    <header class="w-full max-w-6xl mx-auto px-3 sm:px-6 pt-3 pb-2 flex flex-wrap items-center justify-between gap-2 z-20">
+        <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 via-yellow-500 to-emerald-500 flex items-center justify-center shadow-lg border border-white/30">
+                <!-- Inline SVG Soccer Glove & Star Icon -->
+                <svg class="w-6 h-6 text-slate-950" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2L14.8 7.6L21 8.5L16.5 12.9L17.6 19.1L12 16.2L6.4 19.1L7.5 12.9L3 8.5L9.2 7.6L12 2Z"/>
+                </svg>
+            </div>
+            <div>
+                <h1 class="font-arcade text-lg sm:text-2xl tracking-wider bg-clip-text text-transparent bg-gradient-to-r from-amber-300 via-white to-cyan-300 leading-none">
+                    PENALTY SUPERSTAR
+                </h1>
+                <div class="flex items-center gap-2 mt-0.5">
+                    <span class="text-[11px] font-bold uppercase tracking-widest text-cyan-300">Network Clash Edition</span>
+                    <span id="netStatusBadge" class="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-slate-800/90 border border-slate-600 text-slate-300">
+                        <span id="netDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                        <span id="netStatusText">Connecting...</span>
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Top Action Buttons -->
+        <div class="flex flex-wrap items-center gap-2">
+            <button id="btnMenuHome" class="btn-arcade px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
+                <span>🏟️</span> <span>Modes</span>
+            </button>
+            <button id="btnLeaderboard" class="btn-arcade px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 border border-indigo-400 text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
+                <span>🏆</span> <span>Rankings</span>
+            </button>
+            <button id="btnResearch" class="btn-arcade px-3 py-1.5 rounded-xl bg-cyan-700 hover:bg-cyan-600 border border-cyan-400 text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
+                <span>📖</span> <span class="hidden sm:inline">Deep</span> <span>Research</span>
+            </button>
+            <button id="btnSound" class="btn-arcade px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 border border-emerald-400 text-xs sm:text-sm font-bold text-white" title="Toggle Stadium Sound">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT AREA -->
+    <main class="flex-1 w-full max-w-6xl mx-auto px-2 sm:px-6 py-1 flex flex-col items-center justify-center">
+
+        <!-- SCOREBOARD & MATCH HUD BAR (Outside Canvas Top) -->
+        <div class="w-full max-w-[1024px] mb-2 bg-slate-900/90 backdrop-blur-md border border-cyan-500/30 rounded-2xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-xl">
+            <!-- Left Team / Goalkeeper Info -->
+            <div class="flex items-center gap-2.5">
+                <div class="px-2.5 py-1 rounded-lg bg-gradient-to-b from-amber-400 to-amber-600 text-slate-950 font-arcade text-xs sm:text-sm shadow">
+                    <span id="hudLeftRole">KEEPER</span>
+                </div>
+                <div>
+                    <div id="hudLeftName" class="text-xs sm:text-sm font-extrabold text-white leading-tight">YOU (SUPERSTAR)</div>
+                    <div id="hudModeSubtitle" class="text-[11px] text-cyan-300 font-semibold">Home League • Save 4 of 6</div>
+                </div>
+            </div>
+
+            <!-- Shot Pip Tracker (6 Penalties or Best-of-5 Clash) -->
+            <div class="flex flex-col items-center">
+                <div class="flex items-center gap-3">
+                    <span id="hudScoreLeft" class="font-arcade text-xl sm:text-2xl text-emerald-400">0</span>
+                    <div id="shotPipsContainer" class="flex items-center gap-1.5 bg-slate-950/80 px-3 py-1.5 rounded-full border border-slate-700">
+                        <!-- Dynamically populated shot indicators -->
+                    </div>
+                    <span id="hudScoreRight" class="font-arcade text-xl sm:text-2xl text-rose-400">0</span>
+                </div>
+            </div>
+
+            <!-- Right Status / Power-up & Giant Indicator -->
+            <div class="flex items-center gap-2">
+                <button id="btnGiantTrigger" class="hidden btn-arcade px-2.5 py-1 rounded-lg bg-gradient-to-r from-amber-400 via-orange-500 to-yellow-400 text-slate-950 font-arcade text-xs glow-badge">
+                    ⚡ GIANT READY!
+                </button>
+                <div id="giantActiveBadge" class="hidden px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400 text-emerald-300 font-arcade text-xs animate-bounce">
+                    🧤 GIANT KEEPER ACTIVE!
+                </div>
+                <div class="text-right hidden md:block">
+                    <div class="text-[10px] uppercase tracking-wider text-slate-400">Saves / Wins</div>
+                    <div id="hudCareerRecord" class="text-xs font-bold text-amber-300">0 Saves • 0 Trophies</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- GAME CANVAS WRAPPER -->
+        <div id="canvasWrapper">
+            <canvas id="gameCanvas"></canvas>
+
+            <!-- OVERLAY 1: MAIN MENU / MODE SELECTOR -->
+            <div id="menuOverlay" class="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-4 z-10 overflow-y-auto">
+                <div class="max-w-3xl w-full bg-gradient-to-b from-slate-900/95 to-slate-950/95 border-2 border-cyan-400/40 rounded-3xl p-4 sm:p-6 shadow-2xl">
+                    <div class="text-center mb-4">
+                        <span class="px-3 py-1 rounded-full bg-amber-400/20 border border-amber-400/50 text-amber-300 text-xs font-bold uppercase tracking-widest">
+                            6-Zone Stadium & Reflex Goalkeeper
+                        </span>
+                        <h2 class="font-arcade text-2xl sm:text-4xl mt-2 text-white drop-shadow">
+                            CHOOSE YOUR ARENA
+                        </h2>
+                        <p class="text-xs sm:text-sm text-slate-300 mt-1">
+                            Master classic <strong class="text-amber-300">Penalty Superstar</strong> leagues (4 saves of 6 + Giant Keeper pickup) or battle live rivals in <strong class="text-cyan-300">6-Zone Network Clash</strong>!
+                        </p>
+                    </div>
+
+                    <!-- Player Identity Bar -->
+                    <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3 mb-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 flex-1">
+                            <span class="text-lg">👕</span>
+                            <label for="playerNameInput" class="text-xs font-bold text-slate-300 whitespace-nowrap">Superstar Name:</label>
+                            <input id="playerNameInput" type="text" maxlength="18" value="SuperKeeper" class="w-full sm:w-44 bg-slate-950 border border-slate-600 focus:border-cyan-400 rounded-lg px-2.5 py-1 text-xs sm:text-sm font-bold text-white outline-none" />
+                        </div>
+                        <div class="text-[11px] text-slate-400 bg-slate-950/70 px-2.5 py-1 rounded-lg border border-slate-800 break-all">
+                            <span class="text-cyan-400 font-semibold">Network ID:</span>
+                            <span id="fullUserIdDisplay" class="font-mono text-slate-200 select-all">Authenticating...</span>
+                        </div>
+                    </div>
+
+                    <!-- 3 Mode Cards -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <!-- Card 1: Classic Superstar Campaign -->
+                        <div class="bg-gradient-to-b from-emerald-900/60 to-slate-900 border border-emerald-400/40 rounded-2xl p-4 flex flex-col justify-between">
+                            <div>
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-2xl">🧤</span>
+                                    <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">Original Mode</span>
+                                </div>
+                                <h3 class="font-arcade text-base sm:text-lg text-white">SUPERSTAR LEAGUES</h3>
+                                <p class="text-xs text-slate-300 mt-1 leading-relaxed">
+                                    Step onto the goal line! Face <strong>6 penalties</strong> per match—save <strong>4+</strong> to advance. Collect the <span class="text-amber-300 font-semibold">Giant Keeper</span> orb!
+                                </p>
+                                <!-- League Selector Buttons -->
+                                <div class="grid grid-cols-2 gap-1.5 mt-3">
+                                    <button data-league="practice" class="league-btn btn-arcade py-1.5 px-2 rounded-lg bg-slate-800 border border-cyan-400/50 text-[11px] font-bold text-cyan-200">
+                                        🎯 Practice
+                                    </button>
+                                    <button data-league="home" class="league-btn btn-arcade py-1.5 px-2 rounded-lg bg-emerald-600 border border-emerald-300 text-[11px] font-bold text-white">
+                                        🏡 Home Lge
+                                    </button>
+                                    <button data-league="street" class="league-btn btn-arcade py-1.5 px-2 rounded-lg bg-amber-600 border border-amber-300 text-[11px] font-bold text-white">
+                                        🔥 Street Lge
+                                    </button>
+                                    <button data-league="pro" class="league-btn btn-arcade py-1.5 px-2 rounded-lg bg-rose-600 border border-rose-300 text-[11px] font-bold text-white">
+                                        👑 Pro League
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Card 2: Online Network Clash -->
+                        <div class="bg-gradient-to-b from-cyan-900/60 to-slate-900 border-2 border-cyan-400/70 rounded-2xl p-4 flex flex-col justify-between shadow-lg shadow-cyan-500/10">
+                            <div>
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-2xl">🌐</span>
+                                    <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-200 border border-cyan-400/40">Live PvP Network</span>
+                                </div>
+                                <h3 class="font-arcade text-base sm:text-lg text-cyan-200">PENALTY CLASH ONLINE</h3>
+                                <p class="text-xs text-slate-300 mt-1 leading-relaxed">
+                                    Real-time multiplayer shootout! Alternate between <strong>Striker</strong> & <strong>Goalkeeper</strong> across the 6 glowing target zones.
+                                </p>
+                            </div>
+                            <div class="mt-3 flex flex-col gap-2">
+                                <button id="btnOpenLobby" class="btn-arcade w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 border border-cyan-200 font-arcade text-xs sm:text-sm text-white">
+                                    ⚡ ENTER NETWORK LOBBY
+                                </button>
+                                <button id="btnBotClash" class="btn-arcade w-full py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-200">
+                                    🤖 Instant 6-Zone AI Clash
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Card 3: Local 2P Duel -->
+                        <div class="bg-gradient-to-b from-purple-900/60 to-slate-900 border border-purple-400/40 rounded-2xl p-4 flex flex-col justify-between">
+                            <div>
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-2xl">⚔️</span>
+                                    <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-purple-500/20 text-purple-200 border border-purple-400/30">2 Players Same Screen</span>
+                                </div>
+                                <h3 class="font-arcade text-base sm:text-lg text-white">LOCAL PASS & CLASH</h3>
+                                <p class="text-xs text-slate-300 mt-1 leading-relaxed">
+                                    Challenge a friend side-by-side! Striker secretly locks one of the 6 zones with keys <code>1-6</code>, then Keeper locks dive!
+                                </p>
+                            </div>
+                            <button id="btnLocalDuel" class="btn-arcade mt-3 w-full py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 border border-purple-300 font-arcade text-xs sm:text-sm text-white">
+                                🎮 START 2P DUEL
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- OVERLAY 2: ONLINE NETWORK LOBBY -->
+            <div id="networkLobbyOverlay" class="hidden absolute inset-0 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center p-3 sm:p-6 z-20 overflow-y-auto">
+                <div class="max-w-2xl w-full bg-slate-900 border-2 border-cyan-400/50 rounded-3xl p-4 sm:p-6 shadow-2xl">
+                    <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
+                        <div>
+                            <h2 class="font-arcade text-xl sm:text-2xl text-cyan-300">🌐 LIVE STADIUM NETWORK LOBBY</h2>
+                            <p class="text-xs text-slate-400">Your Full Discoverable ID: <span id="lobbyFullUid" class="font-mono text-slate-200 select-all">...</span></p>
+                        </div>
+                        <button id="btnCloseLobby" class="btn-arcade px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-xs font-bold text-slate-200">
+                            ✕ Back
+                        </button>
+                    </div>
+
+                    <!-- Quick Actions Row -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-4">
+                        <button id="btnQuickMatchNet" class="btn-arcade py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 border border-emerald-200 font-arcade text-xs sm:text-sm text-slate-950">
+                            ⚡ AUTO QUICK-MATCH
+                        </button>
+                        <button id="btnCreateRoomNet" class="btn-arcade py-2.5 px-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 border border-cyan-200 font-arcade text-xs sm:text-sm text-white">
+                            ➕ CREATE STADIUM ROOM
+                        </button>
+                        <div class="flex gap-1.5">
+                            <input id="joinCodeInput" type="text" maxlength="6" placeholder="ROOM CODE" class="w-full bg-slate-950 border border-slate-600 rounded-xl px-2.5 py-2 text-xs font-mono uppercase text-center font-bold text-white outline-none focus:border-cyan-400" />
+                            <button id="btnJoinByCode" class="btn-arcade px-3 rounded-xl bg-amber-500 text-slate-950 font-arcade text-xs">
+                                JOIN
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Waiting Room Banner (when hosting) -->
+                    <div id="waitingRoomBanner" class="hidden mb-4 p-4 rounded-2xl bg-cyan-950/70 border border-cyan-400/60 flex flex-col sm:flex-row items-center justify-between gap-3">
+                        <div>
+                            <div class="text-xs text-cyan-300 font-bold uppercase tracking-wider">Waiting for Opponent...</div>
+                            <div class="text-lg font-arcade text-white mt-0.5">
+                                ROOM CODE: <span id="activeRoomCodeText" class="text-amber-300 tracking-widest">------</span>
+                            </div>
+                            <div class="text-[11px] text-slate-300">Share this code or open another tab/device to join immediately!</div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button id="btnCopyRoomCode" class="btn-arcade px-3 py-2 rounded-xl bg-slate-800 border border-cyan-400 text-xs font-bold text-cyan-200">
+                                📋 Copy Code
+                            </button>
+                            <button id="btnFillWithBot" class="btn-arcade px-3 py-2 rounded-xl bg-amber-500 border border-amber-200 text-xs font-bold text-slate-950">
+                                🤖 Play vs Bot Now
+                            </button>
+                            <button id="btnCancelRoom" class="btn-arcade px-3 py-2 rounded-xl bg-rose-700 text-xs font-bold text-white">
+                                Cancel
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Open Rooms List -->
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Open Match Rooms (Live Feed)</h3>
+                            <span id="openRoomsCount" class="text-xs font-semibold text-cyan-400">0 rooms open</span>
+                        </div>
+                        <div id="openRoomsList" class="max-h-48 overflow-y-auto space-y-2 bg-slate-950/70 rounded-2xl p-3 border border-slate-800">
+                            <div class="text-xs text-slate-400 text-center py-4">Scanning stadium frequencies for open rooms...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- OVERLAY 3: MATCH RESULT MODAL -->
+            <div id="resultOverlay" class="hidden absolute inset-0 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 z-20">
+                <div class="max-w-md w-full bg-gradient-to-b from-slate-900 to-slate-950 border-2 border-amber-400/60 rounded-3xl p-6 text-center shadow-2xl">
+                    <div id="resultTrophyEmoji" class="text-5xl mb-2">🏆</div>
+                    <h2 id="resultTitle" class="font-arcade text-2xl sm:text-3xl text-amber-300">MATCH VICTORY!</h2>
+                    <p id="resultSubtitle" class="text-sm text-slate-300 mt-1">You saved 5 of 6 penalties!</p>
+                    <div id="resultScoreBox" class="my-4 py-3 px-4 rounded-2xl bg-slate-800/80 border border-slate-700 font-arcade text-xl text-white">
+                        4 - 2
+                    </div>
+                    <div class="flex flex-wrap justify-center gap-2.5">
+                        <button id="btnNextAction" class="btn-arcade px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-green-600 border border-emerald-200 font-arcade text-sm text-slate-950">
+                            ▶ NEXT LEAGUE
+                        </button>
+                        <button id="btnRematch" class="btn-arcade px-4 py-2.5 rounded-xl bg-cyan-600 border border-cyan-300 font-arcade text-sm text-white">
+                            🔄 PLAY AGAIN
+                        </button>
+                        <button id="btnResultMenu" class="btn-arcade px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-sm font-bold text-slate-200">
+                            🏟️ Arena Menu
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- NON-BLOCKING TOAST BANNER -->
+            <div id="toastBanner" class="pointer-events-none opacity-0 transition-opacity duration-300 absolute top-3 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-slate-900/95 border border-cyan-400 text-xs sm:text-sm font-bold text-cyan-200 shadow-lg z-30">
+                Notification
+            </div>
+        </div>
+
+        <!-- CONTROLS BAR OUTSIDE CANVAS (Bottom Center as per Game Layout Rules) -->
+        <div class="w-full max-w-[1024px] mt-2.5 bg-slate-900/90 border border-slate-700/80 rounded-2xl p-2.5 sm:px-4 flex flex-wrap items-center justify-between gap-2 shadow-lg">
+            <!-- Reflex Goalkeeper Touch / Click Controls -->
+            <div class="flex items-center gap-1.5 sm:gap-2 mx-auto sm:mx-0">
+                <button id="ctrlLeft" class="btn-arcade px-3.5 py-2.5 rounded-xl bg-gradient-to-b from-slate-700 to-slate-800 border border-slate-500 font-arcade text-xs sm:text-sm text-white active:bg-cyan-600" title="Move Left (Left Arrow / A)">
+                    ◀ LEFT
+                </button>
+                <button id="ctrlJump" class="btn-arcade px-3.5 py-2.5 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-700 border border-emerald-300 font-arcade text-xs sm:text-sm text-slate-950" title="Jump High (Up Arrow / W)">
+                    ▲ JUMP
+                </button>
+                <button id="ctrlSlide" class="btn-arcade px-3.5 py-2.5 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 border border-amber-200 font-arcade text-xs sm:text-sm text-slate-950" title="Slide Low (Down Arrow / S)">
+                    ▼ SLIDE
+                </button>
+                <button id="ctrlRight" class="btn-arcade px-3.5 py-2.5 rounded-xl bg-gradient-to-b from-slate-700 to-slate-800 border border-slate-500 font-arcade text-xs sm:text-sm text-white active:bg-cyan-600" title="Move Right (Right Arrow / D)">
+                    RIGHT ▶
+                </button>
+            </div>
+
+            <!-- Contextual Control Guide -->
+            <div id="controlsHintText" class="text-[11px] sm:text-xs text-slate-300 text-center sm:text-right mx-auto sm:mx-0">
+                <span class="text-amber-300 font-bold">Controls:</span>
+                <code>◀ ▶</code> Move • <code>▲</code> Jump • <code>▼</code> Slide • Or <strong>Tap/Click any of the 6 Goal Zones!</strong>
+            </div>
+        </div>
+    </main>
+
+    <!-- MODAL: DEEP RESEARCH REPORT ON PENALTY SUPERSTAR -->
+    <div id="researchModal" class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 z-50">
+        <div class="max-w-3xl w-full max-h-[88vh] bg-slate-900 border-2 border-cyan-400/50 rounded-3xl p-5 sm:p-7 overflow-y-auto shadow-2xl">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
+                <div>
+                    <span class="text-[10px] font-bold uppercase tracking-widest text-cyan-400">Game Design & Mechanics Dossier</span>
+                    <h2 class="font-arcade text-xl sm:text-2xl text-white">DEEP RESEARCH: PENALTY SUPERSTAR</h2>
+                </div>
+                <button id="btnCloseResearch" class="btn-arcade px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-xs font-bold text-white">
+                    ✕ Close
+                </button>
+            </div>
+
+            <div class="space-y-4 text-xs sm:text-sm text-slate-300 leading-relaxed">
+                <div class="bg-slate-800/70 border border-slate-700 rounded-2xl p-4">
+                    <h3 class="font-bold text-amber-300 text-sm sm:text-base mb-1">1. Provenance & Core Identity</h3>
+                    <p>
+                        <strong>Penalty Superstar</strong> is an HTML5 arcade soccer goalkeeper reflex game developed by indie creator <strong>Maksim Eliseenko</strong> (originally released December 2018, launched on CrazyGames in August 2019, holding a ~9.0/10 rating across 4,300+ player votes). Unlike pure guessing shootout games, it places the player directly on the goal line with real-time lateral and vertical movement physics.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="bg-slate-800/70 border border-slate-700 rounded-2xl p-4">
+                        <h3 class="font-bold text-emerald-300 text-sm mb-1">2. The "4-of-6" Match Rule & Leagues</h3>
+                        <ul class="list-disc list-inside space-y-1 text-slate-300">
+                            <li><strong>Tutorial Practice:</strong> Teaches reach calibration for sideways steps, high jumps, and ground slides.</li>
+                            <li><strong>3 League Tiers:</strong> Progresses from <em>Home League</em> to <em>Street League</em> and <em>Pro League</em> with escalating shot speeds and deceptive angles.</li>
+                            <li><strong>4 Saves Win:</strong> Each match features <strong>6 penalty kicks</strong>; stopping at least <strong>4 shots</strong> secures advancement, giving players strategic breathing room to reset to center after a conceded goal.</li>
+                        </ul>
+                    </div>
+
+                    <div class="bg-slate-800/70 border border-slate-700 rounded-2xl p-4">
+                        <h3 class="font-bold text-cyan-300 text-sm mb-1">3. Two-Axis Reading & Giant Power-Up</h3>
+                        <ul class="list-disc list-inside space-y-1 text-slate-300">
+                            <li><strong>Side + Height Separation:</strong> <code>Left/Right</code> positions the keeper in the shot lane; <code>Up</code> jumps for rising top-bin shots; <code>Down</code> slides under low grass-cutters.</li>
+                            <li><strong>Giant Goalkeeper Pickup:</strong> A floating orb spawns inside the goal frame. Touching it enlarges the keeper ~2x, dramatically boosting save coverage—but chasing an out-of-position orb leaves the far post exposed!</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="bg-slate-800/70 border border-cyan-500/30 rounded-2xl p-4">
+                    <h3 class="font-bold text-cyan-300 text-sm sm:text-base mb-1">4. Network Clash Architecture (This Artifact)</h3>
+                    <p>
+                        This artifact unites Maksim Eliseenko's <strong>Classic Superstar Leagues</strong> (exact 4-of-6 save target, Home/Street/Pro tiers, arrow/touch lateral+jump+slide physics, and Giant Keeper orb) with the vibrant <strong>6-Zone Penalty Clash</strong> stadium interface for real-time online multiplayer:
+                    </p>
+                    <ul class="list-disc list-inside mt-1.5 space-y-1">
+                        <li><strong>6-Zone Holo-Grid:</strong> Top-Left, Top-Center, Top-Right, Bottom-Left, Bottom-Center, and Bottom-Right neon frames allow seamless cross-device touch/mouse targeting and live turn synchronization.</li>
+                        <li><strong>Live Cloud Matchmaking & Leaderboard:</strong> Powered by real-time cloud document sync for room codes, quick-matching, alternating Striker/Goalkeeper rounds, sudden death, and global rankings.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: GLOBAL LEADERBOARD -->
+    <div id="leaderboardModal" class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 z-50">
+        <div class="max-w-lg w-full bg-slate-900 border-2 border-indigo-400/50 rounded-3xl p-5 sm:p-6 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
+                <h2 class="font-arcade text-xl text-amber-300">🏆 SUPERSTAR HALL OF FAME</h2>
+                <button id="btnCloseLeaderboard" class="btn-arcade px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-xs font-bold text-white">
+                    ✕ Close
+                </button>
+            </div>
+            <div id="leaderboardList" class="max-h-80 overflow-y-auto space-y-2">
+                <div class="text-xs text-slate-400 text-center py-6">Loading Superstar rankings...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- FIREBASE & COMPLETE GAME ENGINE SCRIPT -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        /* =========================================================================
+           1. AUDIO SYNTHESIS ENGINE (Tone.js - Zero External Sound Files)
+           ========================================================================= */
+        const SoundFX = {
+            enabled: true,
+            initialized: false,
+            async init() {
+                if (this.initialized) return;
+                try {
+                    await Tone.start();
+                    this.kickSynth = new Tone.MembraneSynth({
+                        pitchDecay: 0.06,
+                        octaves: 4,
+                        envelope: { attack: 0.001, decay: 0.22, sustain: 0 }
+                    }).toDestination();
+
+                    this.polySynth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: "triangle" },
+                        envelope: { attack: 0.01, decay: 0.18, sustain: 0.05, release: 0.3 }
+                    }).toDestination();
+                    this.polySynth.volume.value = -6;
+
+                    this.whistleSynth = new Tone.Synth({
+                        oscillator: { type: "sine" },
+                        envelope: { attack: 0.01, decay: 0.25, sustain: 0.2, release: 0.15 }
+                    }).toDestination();
+                    this.whistleSynth.volume.value = -8;
+
+                    this.noiseSynth = new Tone.NoiseSynth({
+                        noise: { type: "pink" },
+                        envelope: { attack: 0.02, decay: 0.45, sustain: 0.05, release: 0.3 }
+                    }).toDestination();
+                    this.noiseSynth.volume.value = -12;
+
+                    this.initialized = true;
+                } catch (e) {
+                    console.warn("Audio init skipped:", e);
+                }
+            },
+            whistle() {
+                if (!this.enabled || !this.initialized) return;
+                const now = Tone.now();
+                this.whistleSynth.triggerAttackRelease("D6", "16n", now);
+                this.whistleSynth.triggerAttackRelease("F6", "8n", now + 0.09);
+            },
+            kick() {
+                if (!this.enabled || !this.initialized) return;
+                this.kickSynth.triggerAttackRelease("C2", "8n");
+            },
+            save() {
+                if (!this.enabled || !this.initialized) return;
+                const now = Tone.now();
+                this.kickSynth.triggerAttackRelease("G2", "16n", now);
+                this.polySynth.triggerAttackRelease(["C5", "E5", "G5", "C6"], "8n", now + 0.04);
+                this.noiseSynth.triggerAttackRelease("4n", now + 0.05);
+            },
+            goal(positiveForPlayer) {
+                if (!this.enabled || !this.initialized) return;
+                const now = Tone.now();
+                if (positiveForPlayer) {
+                    this.polySynth.triggerAttackRelease(["C4", "E4", "G4"], "8n", now);
+                    this.polySynth.triggerAttackRelease(["F4", "A4", "C5"], "8n", now + 0.14);
+                    this.polySynth.triggerAttackRelease(["G4", "B4", "D5", "G5"], "4n", now + 0.28);
+                    this.noiseSynth.triggerAttackRelease("2n", now + 0.05);
+                } else {
+                    this.polySynth.triggerAttackRelease(["E4", "G4", "Bb4"], "8n", now);
+                    this.polySynth.triggerAttackRelease(["Eb4", "Gb4", "A4"], "4n", now + 0.18);
+                }
+            },
+            powerup() {
+                if (!this.enabled || !this.initialized) return;
+                const now = Tone.now();
+                ["C5", "E5", "G5", "B5", "C6"].forEach((n, idx) => {
+                    this.polySynth.triggerAttackRelease(n, "16n", now + idx * 0.055);
+                });
+            }
+        };
+
+        /* =========================================================================
+           2. FIREBASE CLOUD & NETWORK STATE (Strict Compliance with Rules 1, 2, 3)
+           ========================================================================= */
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'penalty-superstar-net';
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let networkAvailable = false;
+
+        // Unsubscribe handles for active listeners
+        let roomsListUnsub = null;
+        let activeRoomUnsub = null;
+        let leaderboardUnsub = null;
+
+        // Persistent Superstar Career Stats (in-memory, synced to Firestore when online)
+        const careerStats = {
+            nickname: "SuperKeeper",
+            totalSaves: 0,
+            totalGoals: 0,
+            trophies: 0,
+            networkWins: 0
+        };
+
+        function showToast(msg) {
+            const el = document.getElementById("toastBanner");
+            el.textContent = msg;
+            el.classList.remove("opacity-0");
+            el.classList.add("opacity-100");
+            clearTimeout(el._hideTimer);
+            el._hideTimer = setTimeout(() => {
+                el.classList.remove("opacity-100");
+                el.classList.add("opacity-0");
+            }, 2800);
+        }
+
+        async function initFirebaseNetwork() {
+            const netDot = document.getElementById("netDot");
+            const netText = document.getElementById("netStatusText");
+            const fullUidEl = document.getElementById("fullUserIdDisplay");
+            const lobbyUidEl = document.getElementById("lobbyFullUid");
+
+            try {
+                if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+                    throw new Error("Standalone local mode");
+                }
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                // RULE 3: Authenticate FIRST (custom token priority, fallback anonymous) and await it!
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, async (user) => {
+                    currentUser = user;
+                    if (user) {
+                        networkAvailable = true;
+                        netDot.className = "w-2 h-2 rounded-full bg-emerald-400";
+                        netText.textContent = "Live Network Ready";
+                        // Display COMPLETE userId for multi-user discoverability
+                        fullUidEl.textContent = user.uid;
+                        lobbyUidEl.textContent = user.uid;
+
+                        await loadUserProfile();
+                        subscribeLeaderboard();
+                    }
+                });
+            } catch (err) {
+                console.warn("Running in offline/bot simulation mode:", err.message);
+                networkAvailable = false;
+                const fallbackId = "local-" + crypto.randomUUID();
+                fullUidEl.textContent = fallbackId;
+                lobbyUidEl.textContent = fallbackId;
+                netDot.className = "w-2 h-2 rounded-full bg-cyan-400";
+                netText.textContent = "Bot Sim Network";
+            }
+        }
+
+        async function loadUserProfile() {
+            if (!currentUser || !db) return;
+            try {
+                // RULE 1: Strict Private Path /artifacts/{appId}/users/{userId}/profile/stats
+                const statsRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'profile', 'stats');
+                const snap = await getDoc(statsRef);
+                if (snap.exists()) {
+                    const data = snap.data();
+                    if (data.nickname) {
+                        careerStats.nickname = data.nickname;
+                        document.getElementById("playerNameInput").value = data.nickname;
+                    }
+                    careerStats.totalSaves = data.totalSaves || 0;
+                    careerStats.totalGoals = data.totalGoals || 0;
+                    careerStats.trophies = data.trophies || 0;
+                    careerStats.networkWins = data.networkWins || 0;
+                    refreshCareerHud();
+                }
+            } catch (e) {
+                console.warn("Profile load warning:", e);
+            }
+        }
+
+        async function syncStatsToCloud() {
+            refreshCareerHud();
+            if (!currentUser || !db) return;
+            try {
+                careerStats.nickname = (document.getElementById("playerNameInput").value || "SuperKeeper").trim().slice(0, 18);
+                // Private profile save (RULE 1)
+                const statsRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'profile', 'stats');
+                await setDoc(statsRef, {
+                    ...careerStats,
+                    updatedAt: Date.now()
+                }, { merge: true });
+
+                // Public Hall of Fame leaderboard update (RULE 1)
+                const lbRef = doc(db, 'artifacts', appId, 'public', 'data', 'leaderboard', currentUser.uid);
+                await setDoc(lbRef, {
+                    userId: currentUser.uid,
+                    nickname: careerStats.nickname,
+                    totalSaves: careerStats.totalSaves,
+                    trophies: careerStats.trophies,
+                    networkWins: careerStats.networkWins,
+                    ratingScore: careerStats.totalSaves * 10 + careerStats.trophies * 50 + careerStats.networkWins * 80,
+                    updatedAt: Date.now()
+                }, { merge: true });
+            } catch (e) {
+                console.warn("Cloud stat sync warning:", e);
+            }
+        }
+
+        function subscribeLeaderboard() {
+            if (!currentUser || !db) return;
+            if (leaderboardUnsub) leaderboardUnsub();
+            // RULE 1 & RULE 2: Simple collection query, NO orderBy/limit! Sort in JS memory.
+            const lbCol = collection(db, 'artifacts', appId, 'public', 'data', 'leaderboard');
+            leaderboardUnsub = onSnapshot(lbCol, (snapshot) => {
+                const entries = [];
+                snapshot.forEach((d) => entries.push(d.data()));
+                entries.sort((a, b) => (b.ratingScore || 0) - (a.ratingScore || 0));
+                renderLeaderboardUI(entries.slice(0, 20));
+            }, (error) => {
+                console.warn("Leaderboard snapshot error:", error);
+            });
+        }
+
+        function renderLeaderboardUI(entries) {
+            const listEl = document.getElementById("leaderboardList");
+            if (!entries || entries.length === 0) {
+                listEl.innerHTML = `<div class="text-xs text-slate-400 text-center py-6">No matches recorded yet—win a League or Network Clash to claim #1!</div>`;
+                return;
+            }
+            listEl.innerHTML = entries.map((item, idx) => {
+                const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
+                const isMe = currentUser && item.userId === currentUser.uid;
+                return `
+                    <div class="flex items-center justify-between p-3 rounded-2xl ${isMe ? 'bg-cyan-950/80 border border-cyan-400' : 'bg-slate-800/80 border border-slate-700'}">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="font-arcade text-base w-7 text-center text-amber-300">${medal}</span>
+                            <div class="min-w-0">
+                                <div class="text-xs sm:text-sm font-bold text-white truncate">
+                                    ${escapeHtml(item.nickname || 'Superstar')} ${isMe ? '<span class="text-cyan-300">(You)</span>' : ''}
+                                </div>
+                                <div class="text-[10px] font-mono text-slate-400 break-all">${escapeHtml(item.userId || '')}</div>
+                            </div>
+                        </div>
+                        <div class="text-right shrink-0 ml-2">
+                            <div class="font-arcade text-sm text-emerald-400">${item.ratingScore || 0} PTS</div>
+                            <div class="text-[10px] text-slate-300">${item.totalSaves || 0} Saves • ${item.trophies || 0} 🏆 • ${item.networkWins || 0} PvP</div>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, (m) => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        function refreshCareerHud() {
+            document.getElementById("hudCareerRecord").textContent =
+                `${careerStats.totalSaves} Saves • ${careerStats.trophies} 🏆`;
+        }
+
+        /* =========================================================================
+           3. GAME ENGINE, 3D STADIUM RENDERING & ALL 3 MODES
+           ========================================================================= */
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+
+        // Logical coordinate space (1000 x 625) scaled cleanly to any screen DPI
+        const LOGICAL_W = 1000;
+        const LOGICAL_H = 625;
+
+        // Goal geometry in logical coordinates (matching the reference Penalty Clash screenshot!)
+        const GOAL = {
+            x: 170,
+            y: 118,
+            w: 660,
+            h: 286,
+            postWidth: 22
+        };
+
+        // 6 Glowing Holo-Target Zones inside the Goal Frame
+        // 0: Top-Left, 1: Top-Center, 2: Top-Right
+        // 3: Bottom-Left, 4: Bottom-Center, 5: Bottom-Right
+        function getGoalZones() {
+            const padX = 22;
+            const padY = 18;
+            const gapX = 16;
+            const gapY = 16;
+            const zw = (GOAL.w - padX * 2 - gapX * 2) / 3;
+            const zh = (GOAL.h - padY * 2 - gapY) / 2;
+            const zones = [];
+            const labels = ["TOP L", "TOP C", "TOP R", "LOW L", "LOW C", "LOW R"];
+            const keyHints = ["1", "2", "3", "4", "5", "6"];
+            for (let row = 0; row < 2; row++) {
+                for (let col = 0; col < 3; col++) {
+                    const idx = row * 3 + col;
+                    const zx = GOAL.x + padX + col * (zw + gapX);
+                    const zy = GOAL.y + padY + row * (zh + gapY);
+                    zones.push({
+                        idx,
+                        row,
+                        col,
+                        x: zx,
+                        y: zy,
+                        w: zw,
+                        h: zh,
+                        cx: zx + zw / 2,
+                        cy: zy + zh / 2,
+                        label: labels[idx],
+                        key: keyHints[idx]
+                    });
+                }
+            }
+            return zones;
+        }
+        const ZONES = getGoalZones();
+
+        // League Definitions (Maksim Eliseenko's Penalty Superstar Progression)
+        const LEAGUES = {
+            practice: {
+                name: "Practice Walkthrough",
+                totalShots: 6,
+                targetSaves: 3,
+                flightDuration: 1.05,
+                curveChance: 0.0,
+                feintChance: 0.0,
+                giantSpawnChance: 0.85,
+                skyTop: "#0c2d6b",
+                bannerTitle: "PRACTICE ARENA",
+                next: "home"
+            },
+            home: {
+                name: "Home League",
+                totalShots: 6,
+                targetSaves: 4,
+                flightDuration: 0.82,
+                curveChance: 0.2,
+                feintChance: 0.1,
+                giantSpawnChance: 0.55,
+                skyTop: "#0a2c61",
+                bannerTitle: "HOME LEAGUE",
+                next: "street"
+            },
+            street: {
+                name: "Street League",
+                totalShots: 6,
+                targetSaves: 4,
+                flightDuration: 0.66,
+                curveChance: 0.5,
+                feintChance: 0.28,
+                giantSpawnChance: 0.45,
+                skyTop: "#1e124a",
+                bannerTitle: "STREET LEAGUE",
+                next: "pro"
+            },
+            pro: {
+                name: "Pro League",
+                totalShots: 6,
+                targetSaves: 4,
+                flightDuration: 0.53,
+                curveChance: 0.75,
+                feintChance: 0.45,
+                giantSpawnChance: 0.40,
+                skyTop: "#091836",
+                bannerTitle: "PRO SUPERSTAR",
+                next: "pro"
+            }
+        };
+
+        // Crowd Spectators (generated once for rich lively stadium background)
+        const crowdFans = [];
+        for (let i = 0; i < 190; i++) {
+            const colors = ["#facc15", "#38bdf8", "#4ade80", "#f87171", "#f8fafc", "#a78bfa"];
+            crowdFans.push({
+                x: (i * 47) % LOGICAL_W + (Math.random() * 14 - 7),
+                y: 65 + (i % 7) * 28 + Math.random() * 8,
+                color: colors[i % colors.length],
+                phase: Math.random() * Math.PI * 2,
+                hasFlag: i % 19 === 0
+            });
+        }
+
+        // Core Game State
+        const Game = {
+            mode: "menu", // 'menu', 'campaign', 'clash_bot', 'clash_net', 'local_2p'
+            leagueKey: "home",
+            phase: "idle", // 'ready', 'aim_striker', 'aim_keeper', 'runup', 'flight', 'celebrate', 'finished'
+            phaseTimer: 0,
+            bannerMessage: "",
+            bannerColor: "#38bdf8",
+
+            // Scores & Shot History
+            shotsTaken: 0,
+            maxShots: 6,
+            savesCount: 0,
+            goalsConceded: 0,
+            p1Score: 0,
+            p2Score: 0,
+            shotHistory: [], // 'save', 'goal'
+            clashRound: 1,
+            clashTurn: "p1_strike", // 'p1_strike' or 'p2_strike'
+            hoveredZone: -1,
+            selectedStrikerZone: -1,
+            selectedKeeperZone: -1,
+
+            // Power Meter for Striker Mode
+            powerMeterPos: 0.5,
+            powerMeterDir: 1,
+            shotPowerQuality: 1.0,
+
+            // Goalkeeper Physics State (Authentic Penalty Superstar Left/Right + Jump + Slide!)
+            keeper: {
+                x: LOGICAL_W / 2,
+                baseY: GOAL.y + GOAL.h - 8,
+                y: GOAL.y + GOAL.h - 8,
+                vx: 0,
+                stance: "idle", // 'idle', 'jump', 'slide', 'dive_high_l', 'dive_high_r', 'dive_low_l', 'dive_low_r'
+                stanceTimer: 0,
+                targetX: null,
+                giantShotsLeft: 0,
+                giantScale: 1.0,
+                giantChargeAvailable: false
+            },
+
+            // Giant Goalkeeper Pickup Orb inside Goal (Penalty Superstar signature item!)
+            pickup: {
+                active: false,
+                x: 500,
+                y: 280,
+                bobPhase: 0
+            },
+
+            // Striker Character State
+            striker: {
+                startX: 555,
+                startY: 575,
+                x: 555,
+                y: 575,
+                runProgress: 0,
+                feinting: false,
+                kickAnim: 0
+            },
+
+            // Ball Physics State
+            ball: {
+                startX: 500,
+                startY: 505,
+                x: 500,
+                y: 505,
+                targetX: 500,
+                targetY: 260,
+                targetZone: 1,
+                curveOffset: 0,
+                progress: 0,
+                flightDuration: 0.75,
+                scale: 1.0,
+                spin: 0,
+                reboundVx: 0,
+                reboundVy: 0,
+                rebounding: false,
+                trail: []
+            },
+
+            // Stadium Visual FX
+            netRipple: { active: false, x: 500, y: 250, t: 0 },
+            confetti: [],
+            cameraFlashes: [],
+
+            // Network Room Tracking
+            netRoomId: null,
+            netRole: "host", // 'host' or 'guest'
+            netRoomData: null,
+            netLastAnimatedSeq: 0
+        };
+
+        // Input State
+        const Keys = { left: false, right: false };
+
+        /* =========================================================================
+           4. RESPONSIVE CANVAS RESIZING
+           ========================================================================= */
+        function resizeCanvas() {
+            const wrapper = document.getElementById("canvasWrapper");
+            const rect = wrapper.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = Math.max(320, Math.floor(rect.width * dpr));
+            canvas.height = Math.max(200, Math.floor(rect.height * dpr));
+        }
+        window.addEventListener("resize", resizeCanvas);
+
+        function clientToLogical(clientX, clientY) {
+            const rect = canvas.getBoundingClientRect();
+            return {
+                x: ((clientX - rect.left) / rect.width) * LOGICAL_W,
+                y: ((clientY - rect.top) / rect.height) * LOGICAL_H
+            };
+        }
+
+        /* =========================================================================
+           5. MODE INITIALIZERS (CAMPAIGN, AI CLASH, LOCAL 2P, NETWORK PVP)
+           ========================================================================= */
+        function resetEntitiesToCenter() {
+            Game.keeper.x = LOGICAL_W / 2;
+            Game.keeper.y = Game.keeper.baseY;
+            Game.keeper.vx = 0;
+            Game.keeper.stance = "idle";
+            Game.keeper.stanceTimer = 0;
+            Game.keeper.targetX = null;
+
+            Game.striker.x = Game.striker.startX;
+            Game.striker.y = Game.striker.startY;
+            Game.striker.runProgress = 0;
+            Game.striker.kickAnim = 0;
+
+            Game.ball.x = Game.ball.startX;
+            Game.ball.y = Game.ball.startY;
+            Game.ball.progress = 0;
+            Game.ball.scale = 1.0;
+            Game.ball.rebounding = false;
+            Game.ball.trail = [];
+
+            Game.selectedStrikerZone = -1;
+            Game.selectedKeeperZone = -1;
+        }
+
+        // --- MODE 1: CLASSIC PENALTY SUPERSTAR CAMPAIGN ---
+        function startCampaignLeague(leagueKey) {
+            SoundFX.init();
+            cleanupNetworkListeners();
+            Game.mode = "campaign";
+            Game.leagueKey = leagueKey;
+            const cfg = LEAGUES[leagueKey];
+
+            Game.shotsTaken = 0;
+            Game.maxShots = cfg.totalShots;
+            Game.savesCount = 0;
+            Game.goalsConceded = 0;
+            Game.shotHistory = [];
+            Game.keeper.giantShotsLeft = 0;
+            Game.keeper.giantScale = 1.0;
+            Game.keeper.giantChargeAvailable = false;
+
+            document.getElementById("menuOverlay").classList.add("hidden");
+            document.getElementById("resultOverlay").classList.add("hidden");
+            document.getElementById("btnGiantTrigger").classList.add("hidden");
+
+            updateHudDisplay();
+            prepareNextCampaignShot();
+        }
+
+        function prepareNextCampaignShot() {
+            const cfg = LEAGUES[Game.leagueKey];
+            resetEntitiesToCenter();
+
+            // Decrement Giant Keeper remaining shots if active
+            if (Game.keeper.giantShotsLeft > 0) {
+                Game.keeper.giantShotsLeft--;
+            }
+
+            // Spawn Giant Goalkeeper Pickup inside Goal if not already giant
+            Game.pickup.active = false;
+            if (Game.keeper.giantShotsLeft === 0 && Math.random() < cfg.giantSpawnChance) {
+                const side = Math.random() < 0.5 ? -1 : 1;
+                Game.pickup.x = LOGICAL_W / 2 + side * (120 + Math.random() * 135);
+                Game.pickup.y = GOAL.y + GOAL.h - (55 + Math.random() * 115);
+                Game.pickup.active = true;
+            }
+
+            // Pre-compute AI striker shot target zone & curve
+            const targetZoneIdx = Math.floor(Math.random() * 6);
+            const z = ZONES[targetZoneIdx];
+            Game.ball.targetZone = targetZoneIdx;
+            Game.ball.targetX = z.cx + (Math.random() * 44 - 22);
+            Game.ball.targetY = z.cy + (Math.random() * 28 - 14);
+            Game.ball.flightDuration = cfg.flightDuration;
+            Game.ball.curveOffset = Math.random() < cfg.curveChance ? (Math.random() < 0.5 ? -85 : 85) : 0;
+            Game.striker.feinting = Math.random() < cfg.feintChance;
+
+            Game.phase = "ready";
+            Game.phaseTimer = 1.05;
+            if (Game.leagueKey === "practice" && Game.shotsTaken < 3) {
+                const tips = [
+                    "PRACTICE 1: Use ◀ ▶ to align, ▲ to JUMP high!",
+                    "PRACTICE 2: Press ▼ SLIDE for low corner shots!",
+                    "PRACTICE 3: Grab ⚡ GIANT ORB on your save route!"
+                ];
+                Game.bannerMessage = tips[Game.shotsTaken];
+            } else {
+                Game.bannerMessage = `PENALTY ${Game.shotsTaken + 1} OF ${Game.maxShots}`;
+            }
+            Game.bannerColor = "#38bdf8";
+            SoundFX.whistle();
+            updateHudDisplay();
+        }
+
+        // --- MODE 2B: INSTANT 6-ZONE AI CLASH (Striker + Keeper Alternating) ---
+        function startBotClash() {
+            SoundFX.init();
+            cleanupNetworkListeners();
+            Game.mode = "clash_bot";
+            Game.p1Score = 0;
+            Game.p2Score = 0;
+            Game.clashRound = 1;
+            Game.clashTurn = "p1_strike";
+            Game.shotHistory = [];
+            Game.keeper.giantShotsLeft = 0;
+            Game.keeper.giantChargeAvailable = true;
+
+            document.getElementById("menuOverlay").classList.add("hidden");
+            document.getElementById("resultOverlay").classList.add("hidden");
+            setupClashTurn();
+        }
+
+        function setupClashTurn() {
+            resetEntitiesToCenter();
+            Game.pickup.active = false;
+            if (Game.keeper.giantShotsLeft > 0) Game.keeper.giantShotsLeft--;
+
+            const btnGiant = document.getElementById("btnGiantTrigger");
+            if (Game.clashTurn === "p1_strike") {
+                Game.phase = "aim_striker";
+                Game.bannerMessage = `ROUND ${Game.clashRound}: TAP A GOAL ZONE TO SHOOT!`;
+                Game.bannerColor = "#22ff66";
+                btnGiant.classList.add("hidden");
+            } else {
+                Game.phase = "aim_keeper";
+                Game.bannerMessage = `ROUND ${Game.clashRound}: DEFEND! PICK ZONE OR MOVE + JUMP/SLIDE!`;
+                Game.bannerColor = "#facc15";
+                if (Game.keeper.giantChargeAvailable) {
+                    btnGiant.classList.remove("hidden");
+                } else {
+                    btnGiant.classList.add("hidden");
+                }
+            }
+            SoundFX.whistle();
+            updateHudDisplay();
+        }
+
+        // --- MODE 3: LOCAL 2-PLAYER PASS & CLASH ---
+        function startLocalDuel() {
+            SoundFX.init();
+            cleanupNetworkListeners();
+            Game.mode = "local_2p";
+            Game.p1Score = 0;
+            Game.p2Score = 0;
+            Game.clashRound = 1;
+            Game.clashTurn = "p1_strike";
+            Game.shotHistory = [];
+            Game.keeper.giantShotsLeft = 0;
+            Game.keeper.giantChargeAvailable = false;
+
+            document.getElementById("menuOverlay").classList.add("hidden");
+            document.getElementById("resultOverlay").classList.add("hidden");
+            document.getElementById("btnGiantTrigger").classList.add("hidden");
+            setupLocalTurn();
+        }
+
+        function setupLocalTurn() {
+            resetEntitiesToCenter();
+            Game.pickup.active = false;
+            const strikerLabel = Game.clashTurn === "p1_strike" ? "PLAYER 1" : "PLAYER 2";
+            Game.phase = "aim_striker";
+            Game.bannerMessage = `${strikerLabel} (STRIKER): SECRETLY PRESS KEY 1-6 OR TAP ZONE!`;
+            Game.bannerColor = "#c084fc";
+            SoundFX.whistle();
+            updateHudDisplay();
+        }
+
+        /* =========================================================================
+           6. ONLINE NETWORK MULTIPLAYER (FIRESTORE REAL-TIME CLASH)
+           ========================================================================= */
+        function cleanupNetworkListeners() {
+            if (activeRoomUnsub) {
+                activeRoomUnsub();
+                activeRoomUnsub = null;
+            }
+            Game.netRoomId = null;
+            Game.netRoomData = null;
+        }
+
+        function openNetworkLobby() {
+            SoundFX.init();
+            document.getElementById("networkLobbyOverlay").classList.remove("hidden");
+            document.getElementById("waitingRoomBanner").classList.add("hidden");
+
+            if (!networkAvailable || !currentUser || !db) {
+                document.getElementById("openRoomsList").innerHTML = `
+                    <div class="text-xs text-amber-300 text-center py-4">
+                        Cloud relay unavailable in local sandbox — click <strong>🤖 Instant 6-Zone AI Clash</strong> or <strong>🤖 Play vs Bot Now</strong> to play immediately!
+                    </div>`;
+                return;
+            }
+
+            if (roomsListUnsub) roomsListUnsub();
+            // RULE 1 & RULE 2: Strict path, simple collection query, filter/sort in JS memory!
+            const roomsCol = collection(db, 'artifacts', appId, 'public', 'data', 'rooms');
+            roomsListUnsub = onSnapshot(roomsCol, (snapshot) => {
+                const now = Date.now();
+                const openRooms = [];
+                snapshot.forEach((docSnap) => {
+                    const r = docSnap.data();
+                    // Filter in JS memory: waiting rooms updated within the last 10 minutes
+                    if (r && r.status === "waiting" && (now - (r.updatedAt || 0) < 600000)) {
+                        openRooms.push(r);
+                    }
+                });
+                openRooms.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+                renderOpenRoomsList(openRooms);
+            }, (err) => {
+                console.warn("Rooms list listener error:", err);
+            });
+        }
+
+        function renderOpenRoomsList(rooms) {
+            document.getElementById("openRoomsCount").textContent = `${rooms.length} room${rooms.length === 1 ? '' : 's'} open`;
+            const container = document.getElementById("openRoomsList");
+            if (rooms.length === 0) {
+                container.innerHTML = `<div class="text-xs text-slate-400 text-center py-4">No open rooms right now — click <strong>CREATE STADIUM ROOM</strong> or <strong>AUTO QUICK-MATCH</strong>!</div>`;
+                return;
+            }
+            container.innerHTML = rooms.map((r) => {
+                const isMine = currentUser && r.hostId === currentUser.uid;
+                return `
+                    <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900 border border-slate-700">
+                        <div class="min-w-0">
+                            <div class="text-xs font-bold text-white">
+                                🏟️ ${escapeHtml(r.hostName || 'Superstar')} <span class="text-amber-300 font-mono">[${escapeHtml(r.roomCode)}]</span>
+                            </div>
+                            <div class="text-[10px] font-mono text-slate-400 break-all">Host ID: ${escapeHtml(r.hostId)}</div>
+                        </div>
+                        ${isMine
+                            ? `<span class="text-[11px] font-bold text-cyan-300 px-2">Your Room</span>`
+                            : `<button data-join-room="${escapeHtml(r.roomCode)}" class="btn-arcade px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-arcade text-xs">JOIN CLASH</button>`
+                        }
+                    </div>
+                `;
+            }).join("");
+
+            container.querySelectorAll("[data-join-room]").forEach((btn) => {
+                btn.addEventListener("click", () => joinNetworkRoom(btn.getAttribute("data-join-room")));
+            });
+        }
+
+        function generateRoomCode() {
+            const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+            let code = "";
+            for (let i = 0; i < 5; i++) code += chars[Math.floor(Math.random() * chars.length)];
+            return code;
+        }
+
+        async function createNetworkRoom() {
+            if (!networkAvailable || !currentUser || !db) {
+                showToast("Starting simulated network match vs AI Bot!");
+                document.getElementById("networkLobbyOverlay").classList.add("hidden");
+                startBotClash();
+                return;
+            }
+            const code = generateRoomCode();
+            const nickname = (document.getElementById("playerNameInput").value || "SuperKeeper").trim().slice(0, 18);
+            const roomDoc = {
+                roomCode: code,
+                status: "waiting", // 'waiting', 'playing', 'finished'
+                hostId: currentUser.uid,
+                hostName: nickname,
+                guestId: "",
+                guestName: "",
+                hostScore: 0,
+                guestScore: 0,
+                round: 1,
+                turn: "host_strike", // 'host_strike' or 'guest_strike'
+                strikerChoice: -1,
+                keeperChoice: -1,
+                keeperGiant: false,
+                hostGiantUsed: false,
+                guestGiantUsed: false,
+                lastKickJson: "",
+                kickSeq: 0,
+                winner: "",
+                updatedAt: Date.now()
+            };
+
+            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+            await setDoc(roomRef, roomDoc);
+
+            Game.netRoomId = code;
+            Game.netRole = "host";
+            Game.netLastAnimatedSeq = 0;
+
+            document.getElementById("waitingRoomBanner").classList.remove("hidden");
+            document.getElementById("activeRoomCodeText").textContent = code;
+            subscribeToActiveRoom(code);
+        }
+
+        async function joinNetworkRoom(rawCode) {
+            const code = (rawCode || "").trim().toUpperCase();
+            if (!code) {
+                showToast("Enter a valid 5-character Room Code!");
+                return;
+            }
+            if (!networkAvailable || !currentUser || !db) {
+                showToast("Offline mode — launching 6-Zone Bot Clash!");
+                document.getElementById("networkLobbyOverlay").classList.add("hidden");
+                startBotClash();
+                return;
+            }
+
+            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+            const snap = await getDoc(roomRef);
+            if (!snap.exists()) {
+                showToast(`Room ${code} not found!`);
+                return;
+            }
+            const data = snap.data();
+            if (data.status !== "waiting" && data.guestId !== currentUser.uid && data.hostId !== currentUser.uid) {
+                showToast(`Room ${code} is already full!`);
+                return;
+            }
+
+            const nickname = (document.getElementById("playerNameInput").value || "SuperKeeper").trim().slice(0, 18);
+            if (data.hostId === currentUser.uid) {
+                Game.netRole = "host";
+            } else {
+                Game.netRole = "guest";
+                await updateDoc(roomRef, {
+                    status: "playing",
+                    guestId: currentUser.uid,
+                    guestName: nickname,
+                    updatedAt: Date.now()
+                });
+            }
+
+            Game.netRoomId = code;
+            Game.netLastAnimatedSeq = data.kickSeq || 0;
+            subscribeToActiveRoom(code);
+        }
+
+        async function quickMatchNetwork() {
+            if (!networkAvailable || !currentUser || !db) {
+                document.getElementById("networkLobbyOverlay").classList.add("hidden");
+                startBotClash();
+                return;
+            }
+            const roomsCol = collection(db, 'artifacts', appId, 'public', 'data', 'rooms');
+            // Fetch and filter in JS memory (RULE 2)
+            const now = Date.now();
+            let foundCode = null;
+            const tempUnsub = onSnapshot(roomsCol, async (snapshot) => {
+                tempUnsub();
+                snapshot.forEach((d) => {
+                    const r = d.data();
+                    if (!foundCode && r.status === "waiting" && r.hostId !== currentUser.uid && (now - (r.updatedAt || 0) < 600000)) {
+                        foundCode = r.roomCode;
+                    }
+                });
+                if (foundCode) {
+                    await joinNetworkRoom(foundCode);
+                } else {
+                    await createNetworkRoom();
+                }
+            }, (err) => {
+                console.warn("Quickmatch scan error:", err);
+            });
+        }
+
+        function subscribeToActiveRoom(code) {
+            if (activeRoomUnsub) activeRoomUnsub();
+            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+
+            activeRoomUnsub = onSnapshot(roomRef, (snap) => {
+                if (!snap.exists()) return;
+                const data = snap.data();
+                Game.netRoomData = data;
+
+                if (data.status === "playing" && Game.mode !== "clash_net") {
+                    // Transition from Lobby into Live Network Match!
+                    Game.mode = "clash_net";
+                    Game.shotHistory = [];
+                    Game.keeper.giantShotsLeft = 0;
+                    document.getElementById("networkLobbyOverlay").classList.add("hidden");
+                    document.getElementById("menuOverlay").classList.add("hidden");
+                    document.getElementById("resultOverlay").classList.add("hidden");
+                    SoundFX.whistle();
+                    showToast(`Connected! ${data.hostName} vs ${data.guestName}`);
+                    syncLocalViewWithNetRoom(data);
+                } else if (Game.mode === "clash_net") {
+                    handleNetworkRoomUpdate(data);
+                }
+            }, (err) => {
+                console.warn("Active room sync error:", err);
+            });
+        }
+
+        function handleNetworkRoomUpdate(data) {
+            // Check if a new kick resolution occurred that needs animating on both screens!
+            if (data.kickSeq && data.kickSeq > Game.netLastAnimatedSeq && data.lastKickJson) {
+                Game.netLastAnimatedSeq = data.kickSeq;
+                try {
+                    const kickInfo = JSON.parse(data.lastKickJson);
+                    triggerAnimatedClashKick(kickInfo.strikerZone, kickInfo.keeperZone, kickInfo.giantUsed, () => {
+                        Game.p1Score = data.hostScore;
+                        Game.p2Score = data.guestScore;
+                        updateHudDisplay();
+                        if (data.status === "finished") {
+                            concludeNetworkMatch(data);
+                        } else {
+                            syncLocalViewWithNetRoom(data);
+                        }
+                    });
+                    return;
+                } catch (e) {
+                    console.warn("Kick parse error:", e);
+                }
+            }
+
+            // Host resolves the turn once BOTH strikerChoice and keeperChoice are >= 0
+            if (Game.netRole === "host" && data.status === "playing" && data.strikerChoice >= 0 && data.keeperChoice >= 0) {
+                resolveNetworkTurnAsHost(data);
+                return;
+            }
+
+            if (Game.phase !== "runup" && Game.phase !== "flight" && Game.phase !== "celebrate") {
+                syncLocalViewWithNetRoom(data);
+            }
+        }
+
+        function syncLocalViewWithNetRoom(data) {
+            resetEntitiesToCenter();
+            Game.p1Score = data.hostScore || 0;
+            Game.p2Score = data.guestScore || 0;
+            Game.clashRound = data.round || 1;
+
+            const iAmStriker =
+                (Game.netRole === "host" && data.turn === "host_strike") ||
+                (Game.netRole === "guest" && data.turn === "guest_strike");
+
+            const btnGiant = document.getElementById("btnGiantTrigger");
+            const myGiantUsed = Game.netRole === "host" ? data.hostGiantUsed : data.guestGiantUsed;
+
+            if (iAmStriker) {
+                btnGiant.classList.add("hidden");
+                if (data.strikerChoice >= 0) {
+                    Game.selectedStrikerZone = data.strikerChoice;
+                    Game.phase = "ready";
+                    Game.bannerMessage = "SHOT LOCKED! WAITING FOR GOALKEEPER...";
+                    Game.bannerColor = "#38bdf8";
+                } else {
+                    Game.phase = "aim_striker";
+                    Game.bannerMessage = `ROUND ${data.round}: YOUR KICK! SELECT 1 OF 6 ZONES!`;
+                    Game.bannerColor = "#22ff66";
+                }
+            } else {
+                if (!myGiantUsed) {
+                    Game.keeper.giantChargeAvailable = true;
+                    btnGiant.classList.remove("hidden");
+                } else {
+                    Game.keeper.giantChargeAvailable = false;
+                    btnGiant.classList.add("hidden");
+                }
+
+                if (data.keeperChoice >= 0) {
+                    Game.selectedKeeperZone = data.keeperChoice;
+                    Game.phase = "ready";
+                    Game.bannerMessage = "DIVE LOCKED! WAITING FOR STRIKER...";
+                    Game.bannerColor = "#facc15";
+                } else {
+                    Game.phase = "aim_keeper";
+                    Game.bannerMessage = `ROUND ${data.round}: YOUR SAVE! PICK A DIVE ZONE!`;
+                    Game.bannerColor = "#facc15";
+                }
+            }
+            updateHudDisplay();
+        }
+
+        async function submitNetworkChoice(zoneIdx) {
+            if (!currentUser || !db || !Game.netRoomId || !Game.netRoomData) return;
+            const data = Game.netRoomData;
+            const iAmStriker =
+                (Game.netRole === "host" && data.turn === "host_strike") ||
+                (Game.netRole === "guest" && data.turn === "guest_strike");
+
+            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', Game.netRoomId);
+            if (iAmStriker && data.strikerChoice < 0) {
+                Game.selectedStrikerZone = zoneIdx;
+                Game.bannerMessage = "LOCKING SHOT...";
+                await updateDoc(roomRef, {
+                    strikerChoice: zoneIdx,
+                    updatedAt: Date.now()
+                });
+            } else if (!iAmStriker && data.keeperChoice < 0) {
+                Game.selectedKeeperZone = zoneIdx;
+                Game.bannerMessage = "LOCKING DIVE...";
+                const updates = {
+                    keeperChoice: zoneIdx,
+                    keeperGiant: Game.keeper.giantShotsLeft > 0,
+                    updatedAt: Date.now()
+                };
+                if (Game.keeper.giantShotsLeft > 0) {
+                    if (Game.netRole === "host") updates.hostGiantUsed = true;
+                    else updates.guestGiantUsed = true;
+                }
+                await updateDoc(roomRef, updates);
+            }
+        }
+
+        async function resolveNetworkTurnAsHost(data) {
+            if (!currentUser || !db || !Game.netRoomId) return;
+            const sZone = data.strikerChoice;
+            const kZone = data.keeperChoice;
+            const isGiant = !!data.keeperGiant;
+
+            // Giant keeper covers adjacent horizontal zone on same row as well!
+            const saved = checkZoneSaveOutcome(sZone, kZone, isGiant);
+
+            let hostScore = data.hostScore || 0;
+            let guestScore = data.guestScore || 0;
+            if (!saved) {
+                if (data.turn === "host_strike") hostScore++;
+                else guestScore++;
+            }
+
+            let nextTurn = data.turn === "host_strike" ? "guest_strike" : "host_strike";
+            let nextRound = data.turn === "guest_strike" ? (data.round || 1) + 1 : (data.round || 1);
+
+            // Check Best-of-5 + Sudden Death winner after both players have taken equal kicks (end of guest_strike)
+            let status = "playing";
+            let winner = "";
+            if (data.turn === "guest_strike") {
+                const roundsCompleted = data.round || 1;
+                const roundsRemaining = Math.max(0, 5 - roundsCompleted);
+                if (roundsCompleted < 5) {
+                    // Mathematical clinching check
+                    if (hostScore > guestScore + roundsRemaining) {
+                        status = "finished";
+                        winner = "host";
+                    } else if (guestScore > hostScore + roundsRemaining) {
+                        status = "finished";
+                        winner = "guest";
+                    }
+                } else if (hostScore !== guestScore) {
+                    status = "finished";
+                    winner = hostScore > guestScore ? "host" : "guest";
+                }
+            }
+
+            const kickPayload = JSON.stringify({
+                strikerZone: sZone,
+                keeperZone: kZone,
+                giantUsed: isGiant,
+                saved
+            });
+
+            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', Game.netRoomId);
+            await updateDoc(roomRef, {
+                hostScore,
+                guestScore,
+                turn: nextTurn,
+                round: nextRound,
+                strikerChoice: -1,
+                keeperChoice: -1,
+                keeperGiant: false,
+                kickSeq: (data.kickSeq || 0) + 1,
+                lastKickJson: kickPayload,
+                status,
+                winner,
+                updatedAt: Date.now()
+            });
+        }
+
+        function checkZoneSaveOutcome(strikerZone, keeperZone, isGiant) {
+            if (strikerZone === keeperZone) return true;
+            if (isGiant) {
+                const sZ = ZONES[strikerZone];
+                const kZ = ZONES[keeperZone];
+                // Giant goalkeeper covers adjacent column or vertical reach in same column!
+                if (sZ && kZ && Math.abs(sZ.col - kZ.col) + Math.abs(sZ.row - kZ.row) <= 1) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function concludeNetworkMatch(data) {
+            Game.phase = "finished";
+            const iWon =
+                (Game.netRole === "host" && data.winner === "host") ||
+                (Game.netRole === "guest" && data.winner === "guest");
+            if (iWon) {
+                careerStats.networkWins++;
+                careerStats.trophies++;
+                syncStatsToCloud();
+            }
+            showResultModal({
+                won: iWon,
+                title: iWon ? "NETWORK CHAMPION!" : "CLASH DEFEAT",
+                subtitle: `${data.hostName} vs ${data.guestName}`,
+                scoreText: `${data.hostScore} - ${data.guestScore}`,
+                showNextLeague: false
+            });
+        }
+
+        /* =========================================================================
+           7. SHARED CLASH ANIMATION & SAVE PHYSICS
+           ========================================================================= */
+        function triggerAnimatedClashKick(strikerZoneIdx, keeperZoneIdx, giantActive, onDoneCallback) {
+            const sZone = ZONES[strikerZoneIdx] || ZONES[1];
+            const kZone = ZONES[keeperZoneIdx] || ZONES[4];
+
+            Game.keeper.giantShotsLeft = giantActive ? 1 : 0;
+            Game.ball.targetZone = strikerZoneIdx;
+            Game.ball.targetX = sZone.cx;
+            Game.ball.targetY = sZone.cy;
+            Game.ball.flightDuration = 0.64;
+            Game.ball.curveOffset = (strikerZoneIdx % 3 === 0) ? -55 : (strikerZoneIdx % 3 === 2 ? 55 : 0);
+
+            Game.selectedKeeperZone = keeperZoneIdx;
+            Game.keeper.targetX = kZone.cx;
+            Game.onKickCompleteCallback = onDoneCallback;
+
+            Game.phase = "runup";
+            Game.phaseTimer = 0.55;
+            Game.striker.runProgress = 0;
+        }
+
+        function commandKeeperToZone(zoneIdx) {
+            const z = ZONES[zoneIdx];
+            if (!z) return;
+            Game.keeper.targetX = z.cx;
+            if (z.row === 0) {
+                triggerKeeperVertical("jump");
+            } else if (z.col !== 1) {
+                triggerKeeperVertical("slide");
+            }
+        }
+
+        function triggerKeeperVertical(action) {
+            if (Game.keeper.stance !== "idle") return;
+            Game.keeper.stance = action; // 'jump' or 'slide'
+            Game.keeper.stanceTimer = 0.52;
+        }
+
+        /* =========================================================================
+           8. UPDATE LOOP (60 FPS PHYSICS & COLLISION DETECTION)
+           ========================================================================= */
+        let lastFrameTime = performance.now();
+
+        function updateGame(dt) {
+            // Smooth Giant Keeper scale interpolation
+            const desiredScale = Game.keeper.giantShotsLeft > 0 ? 1.85 : 1.0;
+            Game.keeper.giantScale += (desiredScale - Game.keeper.giantScale) * Math.min(1, dt * 8);
+
+            const giantBadge = document.getElementById("giantActiveBadge");
+            if (Game.keeper.giantShotsLeft > 0) giantBadge.classList.remove("hidden");
+            else giantBadge.classList.add("hidden");
+
+            // Update floating Giant Pickup Orb bobbing
+            if (Game.pickup.active) {
+                Game.pickup.bobPhase += dt * 4.5;
+            }
+
+            // Update Confetti & Net Ripple
+            updateVisualEffects(dt);
+
+            if (Game.mode === "menu" || Game.phase === "finished") return;
+
+            // Oscillate Power Meter during Striker Aim
+            if (Game.phase === "aim_striker") {
+                Game.powerMeterPos += Game.powerMeterDir * dt * 1.45;
+                if (Game.powerMeterPos >= 1) { Game.powerMeterPos = 1; Game.powerMeterDir = -1; }
+                if (Game.powerMeterPos <= 0) { Game.powerMeterPos = 0; Game.powerMeterDir = 1; }
+            }
+
+            // Goalkeeper Real-Time Movement (Active in Campaign & AI Clash Keeper Turns!)
+            const keeperCanMoveFreely =
+                (Game.mode === "campaign" && (Game.phase === "ready" || Game.phase === "runup" || Game.phase === "flight")) ||
+                (Game.mode === "clash_bot" && Game.clashTurn === "p2_strike" && (Game.phase === "aim_keeper" || Game.phase === "runup" || Game.phase === "flight"));
+
+            if (keeperCanMoveFreely || Game.keeper.targetX !== null) {
+                const moveSpeed = 470;
+                if (Keys.left) {
+                    Game.keeper.x -= moveSpeed * dt;
+                    Game.keeper.targetX = null;
+                } else if (Keys.right) {
+                    Game.keeper.x += moveSpeed * dt;
+                    Game.keeper.targetX = null;
+                } else if (Game.keeper.targetX !== null) {
+                    const diff = Game.keeper.targetX - Game.keeper.x;
+                    if (Math.abs(diff) > 6) {
+                        Game.keeper.x += Math.sign(diff) * Math.min(Math.abs(diff), 560 * dt);
+                    }
+                }
+
+                // Clamp goalkeeper inside goalposts
+                const minX = GOAL.x + 48;
+                const maxX = GOAL.x + GOAL.w - 48;
+                Game.keeper.x = Math.max(minX, Math.min(maxX, Game.keeper.x));
+            }
+
+            // Goalkeeper Vertical Jump / Slide arc
+            if (Game.keeper.stance !== "idle") {
+                Game.keeper.stanceTimer -= dt;
+                const norm = Math.max(0, Game.keeper.stanceTimer / 0.52);
+                const arc = Math.sin(norm * Math.PI);
+                if (Game.keeper.stance === "jump") {
+                    Game.keeper.y = Game.keeper.baseY - arc * 112;
+                } else if (Game.keeper.stance === "slide") {
+                    Game.keeper.y = Game.keeper.baseY + arc * 16;
+                }
+                if (Game.keeper.stanceTimer <= 0) {
+                    Game.keeper.stance = "idle";
+                    Game.keeper.y = Game.keeper.baseY;
+                }
+            } else {
+                Game.keeper.y = Game.keeper.baseY;
+            }
+
+            // Check Giant Goalkeeper Pickup Collision!
+            if (Game.pickup.active) {
+                const kBox = getKeeperHitbox();
+                if (
+                    Game.pickup.x >= kBox.x - 24 &&
+                    Game.pickup.x <= kBox.x + kBox.w + 24 &&
+                    Game.pickup.y >= kBox.y - 24 &&
+                    Game.pickup.y <= kBox.y + kBox.h + 24
+                ) {
+                    Game.pickup.active = false;
+                    Game.keeper.giantShotsLeft = 2; // Giant for current + next shot!
+                    SoundFX.powerup();
+                    spawnConfetti(Game.pickup.x, Game.pickup.y, 26);
+                    showToast("⚡ GIANT GOALKEEPER ACTIVATED!");
+                }
+            }
+
+            // Phase State Machine
+            if (Game.phase === "ready" && Game.mode === "campaign") {
+                Game.phaseTimer -= dt;
+                if (Game.phaseTimer <= 0) {
+                    Game.phase = "runup";
+                    Game.phaseTimer = Game.striker.feinting ? 0.82 : 0.55;
+                    Game.striker.runProgress = 0;
+                }
+            } else if (Game.phase === "runup") {
+                const totalRun = Game.striker.feinting ? 0.82 : 0.55;
+                Game.phaseTimer -= dt;
+                let p = 1 - Math.max(0, Game.phaseTimer / totalRun);
+                // Subtle feint hesitation midway through run-up in higher leagues!
+                if (Game.striker.feinting && p > 0.45 && p < 0.7) {
+                    p = 0.45 + (p - 0.45) * 0.25;
+                }
+                Game.striker.runProgress = p;
+                Game.striker.x = Game.striker.startX + (Game.ball.startX - 18 - Game.striker.startX) * p;
+                Game.striker.y = Game.striker.startY + (Game.ball.startY + 12 - Game.striker.startY) * p;
+
+                if (Game.phaseTimer <= 0) {
+                    // Kick impact!
+                    SoundFX.kick();
+                    Game.striker.kickAnim = 0.35;
+                    Game.phase = "flight";
+                    Game.ball.progress = 0;
+
+                    // If Clash mode has pre-selected keeper zone, trigger automatic dive timing!
+                    if (Game.selectedKeeperZone >= 0) {
+                        commandKeeperToZone(Game.selectedKeeperZone);
+                    }
+                }
+            } else if (Game.phase === "flight") {
+                if (Game.striker.kickAnim > 0) Game.striker.kickAnim -= dt;
+
+                Game.ball.progress += dt / Game.ball.flightDuration;
+                const t = Math.min(1, Game.ball.progress);
+
+                // Parabolic + lateral curve trajectory from penalty spot to target zone
+                const curveArc = Math.sin(t * Math.PI) * Game.ball.curveOffset;
+                const liftArc = Math.sin(t * Math.PI) * -42;
+                Game.ball.x = Game.ball.startX + (Game.ball.targetX - Game.ball.startX) * t + curveArc;
+                Game.ball.y = Game.ball.startY + (Game.ball.targetY - Game.ball.startY) * t + liftArc;
+                Game.ball.scale = 1.0 - 0.44 * t;
+                Game.ball.spin += dt * 18;
+
+                Game.ball.trail.push({ x: Game.ball.x, y: Game.ball.y, r: 16 * Game.ball.scale, alpha: 0.55 });
+                if (Game.ball.trail.length > 12) Game.ball.trail.shift();
+
+                if (t >= 1) {
+                    evaluateBallArrival();
+                }
+            } else if (Game.phase === "celebrate") {
+                if (Game.ball.rebounding) {
+                    Game.ball.x += Game.ball.reboundVx * dt;
+                    Game.ball.y += Game.ball.reboundVy * dt;
+                    Game.ball.reboundVy += 520 * dt; // Gravity on deflected save
+                }
+                Game.phaseTimer -= dt;
+                if (Game.phaseTimer <= 0) {
+                    advanceAfterShotCelebration();
+                }
+            }
+        }
+
+        function getKeeperHitbox() {
+            const gs = Game.keeper.giantScale;
+            let w = 122 * gs;
+            let h = 126 * gs;
+            let centerY = Game.keeper.y - 62 * gs;
+
+            if (Game.keeper.stance === "jump") {
+                w = 142 * gs;
+                h = 132 * gs;
+                centerY = Game.keeper.y - 68 * gs;
+            } else if (Game.keeper.stance === "slide") {
+                w = 165 * gs;
+                h = 78 * gs;
+                centerY = Game.keeper.y - 32 * gs;
+            }
+            return {
+                x: Game.keeper.x - w / 2,
+                y: centerY - h / 2,
+                w,
+                h
+            };
+        }
+
+        function evaluateBallArrival() {
+            let isSaved = false;
+
+            if (Game.mode === "clash_net" || Game.mode === "local_2p" || (Game.mode === "clash_bot" && Game.clashTurn === "p1_strike")) {
+                // Deterministic 6-Zone Clash save check
+                isSaved = checkZoneSaveOutcome(
+                    Game.ball.targetZone,
+                    Game.selectedKeeperZone,
+                    Game.keeper.giantShotsLeft > 0
+                );
+            } else {
+                // Real-time Goalkeeper Hitbox Physics (Campaign & Bot Clash Keeper Turn!)
+                const kBox = getKeeperHitbox();
+                const bx = Game.ball.targetX;
+                const by = Game.ball.targetY;
+                if (bx >= kBox.x - 16 && bx <= kBox.x + kBox.w + 16 && by >= kBox.y - 16 && by <= kBox.y + kBox.h + 16) {
+                    isSaved = true;
+                } else if (Game.selectedKeeperZone >= 0) {
+                    isSaved = checkZoneSaveOutcome(Game.ball.targetZone, Game.selectedKeeperZone, Game.keeper.giantShotsLeft > 0);
+                }
+            }
+
+            Game.phase = "celebrate";
+            Game.phaseTimer = 1.35;
+
+            if (isSaved) {
+                SoundFX.save();
+                Game.ball.rebounding = true;
+                Game.ball.reboundVx = (Game.ball.x < Game.keeper.x ? -1 : 1) * (220 + Math.random() * 120);
+                Game.ball.reboundVy = -240;
+                Game.bannerMessage = "🧤 SUPER SAVE!!";
+                Game.bannerColor = "#22ff66";
+                spawnConfetti(Game.ball.x, Game.ball.y, 35);
+            } else {
+                const playerScored =
+                    (Game.mode === "clash_bot" && Game.clashTurn === "p1_strike") ||
+                    (Game.mode === "clash_net" && ((Game.netRole === "host" && Game.netRoomData?.turn === "host_strike") || (Game.netRole === "guest" && Game.netRoomData?.turn === "guest_strike")));
+                SoundFX.goal(playerScored);
+                Game.netRipple = { active: true, x: Game.ball.targetX, y: Game.ball.targetY, t: 0.8 };
+                Game.bannerMessage = "⚽ GOAL!!";
+                Game.bannerColor = playerScored ? "#22ff66" : "#fb7185";
+                if (playerScored) spawnConfetti(Game.ball.x, Game.ball.y, 40);
+            }
+
+            // Record Score & Career Totals per Mode
+            if (Game.mode === "campaign") {
+                Game.shotsTaken++;
+                if (isSaved) {
+                    Game.savesCount++;
+                    careerStats.totalSaves++;
+                    Game.shotHistory.push("save");
+                } else {
+                    Game.goalsConceded++;
+                    Game.shotHistory.push("goal");
+                }
+                updateHudDisplay();
+            } else if (Game.mode === "clash_bot" || Game.mode === "local_2p") {
+                if (!isSaved) {
+                    if (Game.clashTurn === "p1_strike") {
+                        Game.p1Score++;
+                        if (Game.mode === "clash_bot") careerStats.totalGoals++;
+                    } else {
+                        Game.p2Score++;
+                    }
+                } else if (Game.mode === "clash_bot" && Game.clashTurn === "p2_strike") {
+                    careerStats.totalSaves++;
+                }
+                Game.shotHistory.push(isSaved ? "save" : "goal");
+                updateHudDisplay();
+            }
+        }
+
+        function advanceAfterShotCelebration() {
+            if (typeof Game.onKickCompleteCallback === "function") {
+                const cb = Game.onKickCompleteCallback;
+                Game.onKickCompleteCallback = null;
+                cb();
+                return;
+            }
+
+            if (Game.mode === "campaign") {
+                const cfg = LEAGUES[Game.leagueKey];
+                if (Game.shotsTaken >= Game.maxShots) {
+                    Game.phase = "finished";
+                    const won = Game.savesCount >= cfg.targetSaves;
+                    if (won) careerStats.trophies++;
+                    syncStatsToCloud();
+                    showResultModal({
+                        won,
+                        title: won ? `${cfg.name.toUpperCase()} WON!` : "LEAGUE ELIMINATED",
+                        subtitle: `You saved ${Game.savesCount} of ${Game.maxShots} penalties (Target: ${cfg.targetSaves}+)`,
+                        scoreText: `${Game.savesCount} SAVES - ${Game.goalsConceded} GOALS`,
+                        showNextLeague: won
+                    });
+                } else {
+                    prepareNextCampaignShot();
+                }
+            } else if (Game.mode === "clash_bot" || Game.mode === "local_2p") {
+                if (Game.clashTurn === "p1_strike") {
+                    Game.clashTurn = "p2_strike";
+                    if (Game.mode === "clash_bot") setupClashTurn();
+                    else setupLocalTurn();
+                } else {
+                    // End of full round (both struck once)
+                    const roundsDone = Game.clashRound;
+                    const rem = Math.max(0, 5 - roundsDone);
+                    let matchOver = false;
+                    if (roundsDone < 5) {
+                        if (Game.p1Score > Game.p2Score + rem || Game.p2Score > Game.p1Score + rem) {
+                            matchOver = true;
+                        }
+                    } else if (Game.p1Score !== Game.p2Score) {
+                        matchOver = true;
+                    }
+
+                    if (matchOver) {
+                        Game.phase = "finished";
+                        const p1Won = Game.p1Score > Game.p2Score;
+                        if (Game.mode === "clash_bot" && p1Won) careerStats.trophies++;
+                        syncStatsToCloud();
+                        showResultModal({
+                            won: p1Won,
+                            title: Game.mode === "local_2p"
+                                ? (p1Won ? "PLAYER 1 WINS!" : "PLAYER 2 WINS!")
+                                : (p1Won ? "CLASH VICTORY!" : "AI RIVAL WINS!"),
+                            subtitle: `After ${roundsDone} Penalty Rounds`,
+                            scoreText: `${Game.p1Score} - ${Game.p2Score}`,
+                            showNextLeague: false
+                        });
+                    } else {
+                        Game.clashRound++;
+                        Game.clashTurn = "p1_strike";
+                        if (Game.mode === "clash_bot") setupClashTurn();
+                        else setupLocalTurn();
+                    }
+                }
+            }
+        }
+
+        function showResultModal({ won, title, subtitle, scoreText, showNextLeague }) {
+            document.getElementById("resultTrophyEmoji").textContent = won ? "🏆" : "🧤";
+            const titleEl = document.getElementById("resultTitle");
+            titleEl.textContent = title;
+            titleEl.className = `font-arcade text-2xl sm:text-3xl ${won ? 'text-amber-300' : 'text-rose-400'}`;
+            document.getElementById("resultSubtitle").textContent = subtitle;
+            document.getElementById("resultScoreBox").textContent = scoreText;
+
+            const nextBtn = document.getElementById("btnNextAction");
+            if (showNextLeague) {
+                nextBtn.classList.remove("hidden");
+                const nextKey = LEAGUES[Game.leagueKey]?.next || "pro";
+                nextBtn.textContent = `▶ ENTER ${LEAGUES[nextKey].name.toUpperCase()}`;
+            } else {
+                nextBtn.classList.add("hidden");
+            }
+            document.getElementById("resultOverlay").classList.remove("hidden");
+        }
+
+        /* =========================================================================
+           9. HUD UPDATER
+           ========================================================================= */
+        function updateHudDisplay() {
+            const leftRole = document.getElementById("hudLeftRole");
+            const leftName = document.getElementById("hudLeftName");
+            const sub = document.getElementById("hudModeSubtitle");
+            const sLeft = document.getElementById("hudScoreLeft");
+            const sRight = document.getElementById("hudScoreRight");
+            const pips = document.getElementById("shotPipsContainer");
+
+            const myNick = (document.getElementById("playerNameInput").value || "SuperKeeper").trim();
+
+            if (Game.mode === "campaign") {
+                const cfg = LEAGUES[Game.leagueKey];
+                leftRole.textContent = "GOALKEEPER";
+                leftName.textContent = myNick;
+                sub.textContent = `${cfg.name} • Save ${cfg.targetSaves} of ${cfg.totalShots} to Win`;
+                sLeft.textContent = Game.savesCount;
+                sRight.textContent = Game.goalsConceded;
+
+                let html = "";
+                for (let i = 0; i < cfg.totalShots; i++) {
+                    const res = Game.shotHistory[i];
+                    if (res === "save") {
+                        html += `<span class="w-4 h-4 rounded-full bg-emerald-400 border border-white flex items-center justify-center text-[9px] text-slate-950 font-bold" title="Saved">✓</span>`;
+                    } else if (res === "goal") {
+                        html += `<span class="w-4 h-4 rounded-full bg-rose-500 border border-white/60 flex items-center justify-center text-[9px] text-white font-bold" title="Conceded">✕</span>`;
+                    } else {
+                        html += `<span class="w-3.5 h-3.5 rounded-full bg-slate-800 border border-slate-600"></span>`;
+                    }
+                }
+                pips.innerHTML = html;
+            } else {
+                // Clash Modes
+                sLeft.textContent = Game.p1Score;
+                sRight.textContent = Game.p2Score;
+                if (Game.mode === "clash_net" && Game.netRoomData) {
+                    leftRole.textContent = `ROOM ${Game.netRoomId}`;
+                    leftName.textContent = `${Game.netRoomData.hostName} vs ${Game.netRoomData.guestName}`;
+                    sub.textContent = `Live Network Shootout • Round ${Game.clashRound} (Best of 5)`;
+                } else if (Game.mode === "local_2p") {
+                    leftRole.textContent = "2P DUEL";
+                    leftName.textContent = "Player 1 vs Player 2";
+                    sub.textContent = `Pass & Clash • Round ${Game.clashRound} (Best of 5)`;
+                } else {
+                    leftRole.textContent = Game.clashTurn === "p1_strike" ? "STRIKER" : "GOALKEEPER";
+                    leftName.textContent = `${myNick} vs AI Superstar`;
+                    sub.textContent = `6-Zone Penalty Clash • Round ${Game.clashRound} (Best of 5)`;
+                }
+                let html = "";
+                for (let r = 1; r <= Math.max(5, Game.clashRound); r++) {
+                    const active = r === Game.clashRound;
+                    html += `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${active ? 'bg-cyan-500 text-slate-950' : 'bg-slate-800 text-slate-400'}">R${r}</span>`;
+                }
+                pips.innerHTML = html;
+            }
+        }
+
+        /* =========================================================================
+           10. RICH 3D-PERSPECTIVE STADIUM CANVAS RENDERER
+           ========================================================================= */
+        function spawnConfetti(x, y, count) {
+            const colors = ["#22ff66", "#00f0ff", "#facc15", "#f43f5e", "#ffffff"];
+            for (let i = 0; i < count; i++) {
+                Game.confetti.push({
+                    x, y,
+                    vx: (Math.random() - 0.5) * 380,
+                    vy: -Math.random() * 320 - 60,
+                    size: 5 + Math.random() * 6,
+                    color: colors[i % colors.length],
+                    rot: Math.random() * Math.PI,
+                    life: 1.1 + Math.random() * 0.5
+                });
+            }
+        }
+
+        function updateVisualEffects(dt) {
+            if (Math.random() < dt * 7) {
+                Game.cameraFlashes.push({
+                    x: Math.random() * LOGICAL_W,
+                    y: 65 + Math.random() * 190,
+                    life: 0.16
+                });
+            }
+            Game.cameraFlashes.forEach((f) => f.life -= dt);
+            Game.cameraFlashes = Game.cameraFlashes.filter((f) => f.life > 0);
+
+            Game.confetti.forEach((c) => {
+                c.x += c.vx * dt;
+                c.y += c.vy * dt;
+                c.vy += 450 * dt;
+                c.rot += 6 * dt;
+                c.life -= dt;
+            });
+            Game.confetti = Game.confetti.filter((c) => c.life > 0);
+
+            if (Game.netRipple.active) {
+                Game.netRipple.t -= dt;
+                if (Game.netRipple.t <= 0) Game.netRipple.active = false;
+            }
+        }
+
+        function renderScene(timeSec) {
+            ctx.save();
+            ctx.scale(canvas.width / LOGICAL_W, canvas.height / LOGICAL_H);
+
+            const leagueTheme = LEAGUES[Game.leagueKey] || LEAGUES.home;
+
+            // 1. Night Stadium Sky & Floodlight Beams
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, 390);
+            skyGrad.addColorStop(0, leagueTheme.skyTop);
+            skyGrad.addColorStop(1, "#081c3a");
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, LOGICAL_W, 400);
+
+            // Top Corner Stadium Floodlights
+            drawFloodlight(75, 28, 1);
+            drawFloodlight(LOGICAL_W - 75, 28, -1);
+
+            // 2. Cheering Stadium Tiers & Crowd
+            ctx.fillStyle = "#0b224a";
+            ctx.fillRect(0, 58, LOGICAL_W, 245);
+
+            // Mid-tier LED Stadium Ribbon ("PENALTY SUPERSTAR • GOAL!")
+            const ribbonGrad = ctx.createLinearGradient(0, 232, LOGICAL_W, 232);
+            ribbonGrad.addColorStop(0, "#1d4ed8");
+            ribbonGrad.addColorStop(0.5, "#0284c7");
+            ribbonGrad.addColorStop(1, "#1d4ed8");
+            ctx.fillStyle = ribbonGrad;
+            ctx.fillRect(0, 228, LOGICAL_W, 28);
+
+            ctx.font = "bold 15px 'Russo One', sans-serif";
+            ctx.fillStyle = "#facc15";
+            ctx.textAlign = "center";
+            ctx.fillText("★ GOAL! ★        PENALTY SUPERSTAR CLASH        ★ GOAL! ★", LOGICAL_W / 2, 247);
+
+            // Animated Crowd Spectators
+            crowdFans.forEach((fan) => {
+                const bounce = Math.sin(timeSec * 5.5 + fan.phase) * 3;
+                ctx.fillStyle = fan.color;
+                ctx.beginPath();
+                ctx.arc(fan.x, fan.y + bounce, 5.5, 0, Math.PI * 2);
+                ctx.fill();
+                if (fan.hasFlag) {
+                    ctx.fillStyle = "#22c55e";
+                    ctx.fillRect(fan.x + 3, fan.y - 14 + bounce, 14, 9);
+                }
+            });
+
+            // Camera Flashes in Stands
+            Game.cameraFlashes.forEach((fl) => {
+                ctx.fillStyle = `rgba(255,255,255,${fl.life * 4})`;
+                ctx.beginPath();
+                ctx.arc(fl.x, fl.y, 12, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // 3. Lush 3D Striped Soccer Pitch
+            const pitchTop = 385;
+            for (let s = 0; s < 8; s++) {
+                const y0 = pitchTop + s * 30;
+                ctx.fillStyle = s % 2 === 0 ? "#1ea83c" : "#189233";
+                ctx.fillRect(0, y0, LOGICAL_W, 31);
+            }
+
+            // Perspective Penalty Box Lines
+            ctx.strokeStyle = "rgba(255,255,255,0.72)";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(GOAL.x - 40, GOAL.y + GOAL.h);
+            ctx.lineTo(60, LOGICAL_H);
+            ctx.moveTo(GOAL.x + GOAL.w + 40, GOAL.y + GOAL.h);
+            ctx.lineTo(LOGICAL_W - 60, LOGICAL_H);
+            ctx.moveTo(0, GOAL.y + GOAL.h);
+            ctx.lineTo(LOGICAL_W, GOAL.y + GOAL.h);
+            ctx.stroke();
+
+            // Six-Yard Inner Box
+            ctx.beginPath();
+            ctx.moveTo(GOAL.x + 85, GOAL.y + GOAL.h);
+            ctx.lineTo(GOAL.x + 35, GOAL.y + GOAL.h + 45);
+            ctx.lineTo(GOAL.x + GOAL.w - 35, GOAL.y + GOAL.h + 45);
+            ctx.lineTo(GOAL.x + GOAL.w - 85, GOAL.y + GOAL.h);
+            ctx.stroke();
+
+            // Penalty Spot
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.ellipse(Game.ball.startX, Game.ball.startY + 12, 9, 4, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 4. 3D Goal Netting & Frame (Directly styled like the reference Penalty Clash goal!)
+            drawGoalStructure(timeSec);
+
+            // 5. 6 Glowing Holo-Target Zones inside the Goal Frame
+            drawSixHoloZones(timeSec);
+
+            // 6. Floating Giant Goalkeeper Power-Up Orb (when active)
+            if (Game.pickup.active) {
+                drawGiantPickupOrb(timeSec);
+            }
+
+            // 7. Goalkeeper Character (Expressive Yellow/Black Kit + Giant Aura!)
+            drawGoalkeeper(timeSec);
+
+            // 8. Soccer Ball & Curve Particle Trail
+            drawSoccerBall();
+
+            // 9. Striker Character (Blue/White #23 Kit running up)
+            drawStriker(timeSec);
+
+            // 10. Striker Power/Accuracy Sweet-Spot Bar (when aiming as striker)
+            if (Game.phase === "aim_striker" && Game.mode !== "local_2p") {
+                drawStrikerPowerBar();
+            }
+
+            // 11. Top Stadium Announcement Banner
+            if (Game.bannerMessage) {
+                drawPhaseBanner();
+            }
+
+            // 12. Confetti Celebration Particles
+            Game.confetti.forEach((c) => {
+                ctx.save();
+                ctx.translate(c.x, c.y);
+                ctx.rotate(c.rot);
+                ctx.fillStyle = c.color;
+                ctx.fillRect(-c.size / 2, -c.size / 2, c.size, c.size * 0.6);
+                ctx.restore();
+            });
+
+            ctx.restore();
+        }
+
+        function drawFloodlight(x, y, dir) {
+            const beam = ctx.createLinearGradient(x, y, x + dir * 320, 360);
+            beam.addColorStop(0, "rgba(224, 242, 254, 0.34)");
+            beam.addColorStop(1, "rgba(56, 189, 248, 0)");
+            ctx.fillStyle = beam;
+            ctx.beginPath();
+            ctx.moveTo(x - 25, y);
+            ctx.lineTo(x + 25, y);
+            ctx.lineTo(x + dir * 420, 380);
+            ctx.lineTo(x + dir * 120, 380);
+            ctx.closePath();
+            ctx.fill();
+
+            // Lamp bulbs
+            for (let i = 0; i < 4; i++) {
+                ctx.fillStyle = "#fef9c3";
+                ctx.beginPath();
+                ctx.arc(x - 24 + i * 16, y + (i % 2) * 8, 5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function drawGoalStructure(timeSec) {
+            const depthX = 38;
+            const depthY = 26;
+            const innerLeft = GOAL.x + depthX;
+            const innerRight = GOAL.x + GOAL.w - depthX;
+            const innerTop = GOAL.y + depthY;
+            const innerBottom = GOAL.y + GOAL.h - 6;
+
+            // Back Net Shadow Backdrop
+            ctx.fillStyle = "rgba(8, 25, 58, 0.55)";
+            ctx.fillRect(GOAL.x, GOAL.y, GOAL.w, GOAL.h);
+
+            // Netting Mesh with Dynamic Ripple on Goal
+            ctx.strokeStyle = "rgba(186, 230, 253, 0.36)";
+            ctx.lineWidth = 1.3;
+            const cols = 22;
+            const rows = 10;
+            for (let c = 0; c <= cols; c++) {
+                const t = c / cols;
+                const topX = GOAL.x + t * GOAL.w;
+                const backX = innerLeft + t * (innerRight - innerLeft);
+                ctx.beginPath();
+                ctx.moveTo(topX, GOAL.y);
+                ctx.lineTo(backX, innerTop);
+                ctx.lineTo(backX, innerBottom);
+                ctx.stroke();
+            }
+            for (let r = 0; r <= rows; r++) {
+                const t = r / rows;
+                const ny = innerTop + t * (innerBottom - innerTop);
+                ctx.beginPath();
+                for (let s = 0; s <= 20; s++) {
+                    const sx = innerLeft + (s / 20) * (innerRight - innerLeft);
+                    let offset = 0;
+                    if (Game.netRipple.active) {
+                        const dist = Math.hypot(sx - Game.netRipple.x, ny - Game.netRipple.y);
+                        offset = Math.sin(dist * 0.08 - timeSec * 25) * Math.max(0, (140 - dist) * 0.12) * Game.netRipple.t;
+                    }
+                    if (s === 0) ctx.moveTo(sx, ny + offset);
+                    else ctx.lineTo(sx, ny + offset);
+                }
+                ctx.stroke();
+            }
+
+            // White 3D Goalposts & Crossbar
+            const pw = GOAL.postWidth;
+            ctx.fillStyle = "#f8fafc";
+            // Left Post
+            ctx.fillRect(GOAL.x - pw / 2, GOAL.y - pw / 2, pw, GOAL.h + pw / 2);
+            // Right Post
+            ctx.fillRect(GOAL.x + GOAL.w - pw / 2, GOAL.y - pw / 2, pw, GOAL.h + pw / 2);
+            // Top Crossbar
+            ctx.fillRect(GOAL.x - pw / 2, GOAL.y - pw / 2, GOAL.w + pw, pw);
+
+            // Blue & Green/Gold Branded Crossbar Banner (matching reference image!)
+            const bannerW = GOAL.w * 0.68;
+            const bannerX = GOAL.x + (GOAL.w - bannerW) / 2;
+            const barGrad = ctx.createLinearGradient(bannerX, GOAL.y - 11, bannerX + bannerW, GOAL.y + 11);
+            barGrad.addColorStop(0, "#10b981");
+            barGrad.addColorStop(0.18, "#1d4ed8");
+            barGrad.addColorStop(0.82, "#1d4ed8");
+            barGrad.addColorStop(1, "#10b981");
+            ctx.fillStyle = barGrad;
+            ctx.fillRect(bannerX, GOAL.y - 10, bannerW, 20);
+
+            ctx.font = "italic 15px 'Russo One', sans-serif";
+            ctx.fillStyle = "#facc15";
+            ctx.textAlign = "center";
+            const topTitle = Game.mode === "campaign"
+                ? (LEAGUES[Game.leagueKey]?.bannerTitle || "PENALTY SUPERSTAR")
+                : "PENALTY SUPERSTAR CLASH";
+            ctx.fillText(topTitle, LOGICAL_W / 2, GOAL.y + 5);
+
+            // Side Post Blue/Gold Chevron Wraps
+            [GOAL.x - pw / 2, GOAL.x + GOAL.w - pw / 2].forEach((px) => {
+                ctx.fillStyle = "#1d4ed8";
+                ctx.fillRect(px, GOAL.y + 85, pw, 130);
+                ctx.fillStyle = "#facc15";
+                ctx.beginPath();
+                ctx.moveTo(px, GOAL.y + 140);
+                ctx.lineTo(px + pw, GOAL.y + 120);
+                ctx.lineTo(px + pw, GOAL.y + 145);
+                ctx.lineTo(px, GOAL.y + 165);
+                ctx.closePath();
+                ctx.fill();
+            });
+        }
+
+        function drawSixHoloZones(timeSec) {
+            const interactiveAim = Game.phase === "aim_striker" || Game.phase === "aim_keeper";
+            const pulse = 0.65 + 0.35 * Math.sin(timeSec * 5);
+
+            ZONES.forEach((z) => {
+                const isHover = Game.hoveredZone === z.idx;
+                const isChosen =
+                    (Game.mode !== "local_2p" && (Game.selectedStrikerZone === z.idx || Game.selectedKeeperZone === z.idx)) ||
+                    (Game.phase === "celebrate" && Game.ball.targetZone === z.idx);
+
+                let strokeCol = `rgba(0, 240, 255, ${interactiveAim ? 0.65 * pulse : 0.32})`;
+                let fillCol = "rgba(0, 210, 255, 0.05)";
+                let lineW = 2.2;
+
+                if (isHover && interactiveAim) {
+                    strokeCol = "#22ff66";
+                    fillCol = "rgba(34, 255, 102, 0.18)";
+                    lineW = 3.5;
+                } else if (isChosen) {
+                    strokeCol = "#22ff66";
+                    fillCol = "rgba(34, 255, 102, 0.22)";
+                    lineW = 4;
+                }
+
+                // Rounded Holo Frame
+                ctx.save();
+                ctx.fillStyle = fillCol;
+                ctx.strokeStyle = strokeCol;
+                ctx.lineWidth = lineW;
+                roundRectPath(ctx, z.x, z.y, z.w, z.h, 12);
+                ctx.fill();
+                ctx.stroke();
+
+                // Corner Tech Brackets
+                const bLen = 18;
+                ctx.strokeStyle = isHover || isChosen ? "#22ff66" : "rgba(56, 189, 248, 0.85)";
+                ctx.lineWidth = 3;
+                // Top-left bracket
+                ctx.beginPath();
+                ctx.moveTo(z.x + 4, z.y + bLen);
+                ctx.lineTo(z.x + 4, z.y + 4);
+                ctx.lineTo(z.x + bLen, z.y + 4);
+                // Bottom-right bracket
+                ctx.moveTo(z.x + z.w - bLen, z.y + z.h - 4);
+                ctx.lineTo(z.x + z.w - 4, z.y + z.h - 4);
+                ctx.lineTo(z.x + z.w - 4, z.y + z.h - bLen);
+                ctx.stroke();
+
+                // Subtle Key Shortcut Pill
+                ctx.fillStyle = "rgba(15, 23, 42, 0.65)";
+                roundRectPath(ctx, z.x + 8, z.y + 8, 24, 18, 5);
+                ctx.fill();
+                ctx.font = "bold 11px 'Inter', sans-serif";
+                ctx.fillStyle = isHover ? "#22ff66" : "#bae6fd";
+                ctx.textAlign = "center";
+                ctx.fillText(z.key, z.x + 20, z.y + 21);
+
+                ctx.restore();
+            });
+        }
+
+        function drawGiantPickupOrb(timeSec) {
+            const px = Game.pickup.x;
+            const py = Game.pickup.y + Math.sin(Game.pickup.bobPhase) * 8;
+
+            ctx.save();
+            // Outer Golden Halo
+            const radGrad = ctx.createRadialGradient(px, py, 4, px, py, 36);
+            radGrad.addColorStop(0, "rgba(254, 240, 138, 0.95)");
+            radGrad.addColorStop(0.55, "rgba(245, 158, 11, 0.65)");
+            radGrad.addColorStop(1, "rgba(245, 158, 11, 0)");
+            ctx.fillStyle = radGrad;
+            ctx.beginPath();
+            ctx.arc(px, py, 36, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Inner Orb Badge
+            ctx.fillStyle = "#f59e0b";
+            ctx.strokeStyle = "#fef08a";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(px, py, 19, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.font = "bold 11px 'Russo One', sans-serif";
+            ctx.fillStyle = "#0f172a";
+            ctx.textAlign = "center";
+            ctx.fillText("GIANT", px, py + 4);
+            ctx.restore();
+        }
+
+        function drawGoalkeeper(timeSec) {
+            const kx = Game.keeper.x;
+            const ky = Game.keeper.y;
+            const gs = Game.keeper.giantScale;
+
+            ctx.save();
+            // Ground Shadow
+            ctx.fillStyle = "rgba(0,0,0,0.35)";
+            ctx.beginPath();
+            ctx.ellipse(kx, Game.keeper.baseY + 4, 42 * gs, 10 * gs, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.translate(kx, ky);
+            ctx.scale(gs, gs);
+
+            // Golden Giant Aura when Giant Power-Up is active!
+            if (Game.keeper.giantShotsLeft > 0) {
+                ctx.strokeStyle = `rgba(250, 204, 21, ${0.55 + 0.3 * Math.sin(timeSec * 8)})`;
+                ctx.lineWidth = 5;
+                ctx.beginPath();
+                ctx.arc(0, -58, 66, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            // Tilt body dynamically during sideways movement, jump, or slide
+            let tilt = 0;
+            if (Game.keeper.stance === "slide") {
+                tilt = (kx < LOGICAL_W / 2 ? -0.68 : 0.68);
+            } else if (Game.keeper.stance === "jump") {
+                tilt = (kx < LOGICAL_W / 2 ? -0.28 : (kx > LOGICAL_W / 2 + 20 ? 0.28 : 0));
+            }
+            ctx.rotate(tilt);
+
+            // Legs & Green Socks
+            ctx.lineWidth = 10;
+            ctx.lineCap = "round";
+            ctx.strokeStyle = "#22c55e";
+            ctx.beginPath();
+            ctx.moveTo(-14, -28);
+            ctx.lineTo(-20, -4);
+            ctx.moveTo(14, -28);
+            ctx.lineTo(20, -4);
+            ctx.stroke();
+
+            // Black Shorts
+            ctx.fillStyle = "#1e293b";
+            roundRectPath(ctx, -22, -48, 44, 23, 6);
+            ctx.fill();
+
+            // Yellow Superstar Keeper Jersey (#1)
+            ctx.fillStyle = "#eab308";
+            ctx.strokeStyle = "#16a34a";
+            ctx.lineWidth = 2;
+            roundRectPath(ctx, -24, -88, 48, 44, 10);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.font = "bold 16px 'Russo One', sans-serif";
+            ctx.fillStyle = "#0f172a";
+            ctx.textAlign = "center";
+            ctx.fillText("1", 0, -60);
+
+            // Outstretched Arms & Oversized Pro Keeper Gloves!
+            const armLift = Game.keeper.stance === "jump" ? -32 : -10;
+            ctx.strokeStyle = "#facc15";
+            ctx.lineWidth = 10;
+            ctx.beginPath();
+            ctx.moveTo(-22, -78);
+            ctx.lineTo(-50, -72 + armLift);
+            ctx.moveTo(22, -78);
+            ctx.lineTo(50, -72 + armLift);
+            ctx.stroke();
+
+            // Big White & Emerald Pro Goalkeeper Gloves
+            [[-54, -74 + armLift], [54, -74 + armLift]].forEach(([gx, gy]) => {
+                ctx.fillStyle = "#f8fafc";
+                ctx.strokeStyle = "#16a34a";
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(gx, gy, 13, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            });
+
+            // Expressive Anime/Arcade Head & Spiky Brown Hair (inspired by reference screenshot!)
+            ctx.fillStyle = "#f5cfa0";
+            ctx.beginPath();
+            ctx.arc(0, -108, 20, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Spiky Hair
+            ctx.fillStyle = "#5c3a21";
+            ctx.beginPath();
+            ctx.moveTo(-21, -110);
+            ctx.lineTo(-24, -126);
+            ctx.lineTo(-10, -123);
+            ctx.lineTo(-3, -134);
+            ctx.lineTo(7, -124);
+            ctx.lineTo(18, -131);
+            ctx.lineTo(22, -110);
+            ctx.quadraticCurveTo(0, -120, -21, -110);
+            ctx.fill();
+
+            // Determined Emerald Eyes
+            ctx.fillStyle = "#0f172a";
+            ctx.beginPath();
+            ctx.arc(-7, -107, 3, 0, Math.PI * 2);
+            ctx.arc(7, -107, 3, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawSoccerBall() {
+            // Trail
+            Game.ball.trail.forEach((tr, i) => {
+                const ratio = (i + 1) / Game.ball.trail.length;
+                ctx.fillStyle = `rgba(56, 189, 248, ${ratio * 0.35})`;
+                ctx.beginPath();
+                ctx.arc(tr.x, tr.y, tr.r * ratio, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            const bx = Game.ball.x;
+            const by = Game.ball.y;
+            const r = 17 * Game.ball.scale;
+
+            // Ground shadow
+            const shadowY = Math.max(GOAL.y + GOAL.h, by + (1 - Game.ball.progress) * 14);
+            ctx.fillStyle = "rgba(0,0,0,0.32)";
+            ctx.beginPath();
+            ctx.ellipse(bx, Math.min(525, shadowY), r * 0.95, r * 0.35, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.save();
+            ctx.translate(bx, by);
+            ctx.rotate(Game.ball.spin);
+
+            const ballGrad = ctx.createRadialGradient(-r * 0.3, -r * 0.3, 2, 0, 0, r);
+            ballGrad.addColorStop(0, "#ffffff");
+            ballGrad.addColorStop(0.8, "#e2e8f0");
+            ballGrad.addColorStop(1, "#94a3b8");
+            ctx.fillStyle = ballGrad;
+            ctx.beginPath();
+            ctx.arc(0, 0, r, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Classic Pentagon Patches
+            ctx.fillStyle = "#0f172a";
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.36, 0, Math.PI * 2);
+            ctx.fill();
+            for (let a = 0; a < 5; a++) {
+                const ang = (a * Math.PI * 2) / 5;
+                ctx.beginPath();
+                ctx.arc(Math.cos(ang) * r * 0.72, Math.sin(ang) * r * 0.72, r * 0.22, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        function drawStriker(timeSec) {
+            const sx = Game.striker.x;
+            const sy = Game.striker.y;
+            const stride = Game.phase === "runup" ? Math.sin(timeSec * 24) * 12 : 0;
+            const kickSwing = Game.striker.kickAnim > 0 ? -18 : 0;
+
+            ctx.save();
+            ctx.translate(sx, sy);
+
+            // Shadow
+            ctx.fillStyle = "rgba(0,0,0,0.35)";
+            ctx.beginPath();
+            ctx.ellipse(0, 4, 28, 8, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Legs
+            ctx.strokeStyle = "#38bdf8";
+            ctx.lineWidth = 9;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.moveTo(-10, -24);
+            ctx.lineTo(-12, -2 + stride);
+            ctx.moveTo(10, -24);
+            ctx.lineTo(12, -2 - stride + kickSwing);
+            ctx.stroke();
+
+            // Dark Shorts
+            ctx.fillStyle = "#0f172a";
+            roundRectPath(ctx, -18, -42, 36, 20, 5);
+            ctx.fill();
+
+            // Sky-Blue & White Striped Jersey (#23 from reference image!)
+            ctx.fillStyle = "#f8fafc";
+            roundRectPath(ctx, -20, -78, 40, 38, 8);
+            ctx.fill();
+            ctx.fillStyle = "#38bdf8";
+            ctx.fillRect(-13, -78, 8, 38);
+            ctx.fillRect(5, -78, 8, 38);
+
+            ctx.font = "bold 14px 'Russo One', sans-serif";
+            ctx.fillStyle = "#0f172a";
+            ctx.textAlign = "center";
+            ctx.fillText("23", 0, -54);
+
+            // Arms
+            ctx.strokeStyle = "#f5cfa0";
+            ctx.lineWidth = 8;
+            ctx.beginPath();
+            ctx.moveTo(-19, -70);
+            ctx.lineTo(-34, -52 - stride * 0.5);
+            ctx.moveTo(19, -70);
+            ctx.lineTo(34, -52 + stride * 0.5);
+            ctx.stroke();
+
+            // Back of Head & Hair
+            ctx.fillStyle = "#4a2c18";
+            ctx.beginPath();
+            ctx.arc(0, -96, 17, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawStrikerPowerBar() {
+            const barW = 280;
+            const barH = 16;
+            const bx = (LOGICAL_W - barW) / 2;
+            const by = LOGICAL_H - 40;
+
+            ctx.save();
+            ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+            ctx.strokeStyle = "#38bdf8";
+            ctx.lineWidth = 2;
+            roundRectPath(ctx, bx, by, barW, barH, 8);
+            ctx.fill();
+            ctx.stroke();
+
+            // Sweet Spot Center Zone
+            ctx.fillStyle = "rgba(34, 255, 102, 0.45)";
+            ctx.fillRect(bx + barW * 0.38, by + 2, barW * 0.24, barH - 4);
+
+            // Moving Needle
+            const nx = bx + Game.powerMeterPos * barW;
+            ctx.fillStyle = "#facc15";
+            ctx.fillRect(nx - 3, by - 4, 6, barH + 8);
+            ctx.restore();
+        }
+
+        function drawPhaseBanner() {
+            ctx.save();
+            ctx.font = "16px 'Russo One', sans-serif";
+            const textW = Math.min(LOGICAL_W - 40, Math.max(300, ctx.measureText(Game.bannerMessage).width + 44));
+            const bx = (LOGICAL_W - textW) / 2;
+            const by = 18;
+
+            ctx.fillStyle = "rgba(9, 18, 40, 0.86)";
+            ctx.strokeStyle = Game.bannerColor;
+            ctx.lineWidth = 2;
+            roundRectPath(ctx, bx, by, textW, 36, 18);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = "#ffffff";
+            ctx.textAlign = "center";
+            ctx.fillText(Game.bannerMessage, LOGICAL_W / 2, by + 24);
+            ctx.restore();
+        }
+
+        function roundRectPath(context, x, y, w, h, r) {
+            context.beginPath();
+            context.moveTo(x + r, y);
+            context.lineTo(x + w - r, y);
+            context.quadraticCurveTo(x + w, y, x + w, y + r);
+            context.lineTo(x + w, y + h - r);
+            context.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            context.lineTo(x + r, y + h);
+            context.quadraticCurveTo(x, y + h, x, y + h - r);
+            context.lineTo(x, y + r);
+            context.quadraticCurveTo(x, y, x + r, y);
+            context.closePath();
+        }
+
+        /* =========================================================================
+           11. UNIFIED INPUT HANDLERS (KEYBOARD, MOUSE, TOUCH & ZONE SELECTION)
+           ========================================================================= */
+        function handleZoneSelection(zoneIdx) {
+            SoundFX.init();
+            if (zoneIdx < 0 || zoneIdx > 5) return;
+
+            // Campaign Mode: clicking/tapping a zone sprints & dives the keeper directly there!
+            if (Game.mode === "campaign" && (Game.phase === "ready" || Game.phase === "runup" || Game.phase === "flight")) {
+                commandKeeperToZone(zoneIdx);
+                return;
+            }
+
+            // AI Bot Clash Mode
+            if (Game.mode === "clash_bot") {
+                if (Game.phase === "aim_striker" && Game.clashTurn === "p1_strike") {
+                    Game.selectedStrikerZone = zoneIdx;
+                    // Smart AI Keeper guesses with partial mind-game intelligence
+                    const aiGuess = Math.random() < 0.34 ? zoneIdx : Math.floor(Math.random() * 6);
+                    triggerAnimatedClashKick(zoneIdx, aiGuess, false, null);
+                } else if (Game.phase === "aim_keeper" && Game.clashTurn === "p2_strike") {
+                    Game.selectedKeeperZone = zoneIdx;
+                    const aiShot = Math.floor(Math.random() * 6);
+                    triggerAnimatedClashKick(aiShot, zoneIdx, Game.keeper.giantShotsLeft > 0, null);
+                }
+                return;
+            }
+
+            // Local 2-Player Duel Mode
+            if (Game.mode === "local_2p") {
+                if (Game.phase === "aim_striker") {
+                    Game.selectedStrikerZone = zoneIdx;
+                    Game.phase = "aim_keeper";
+                    const keeperLabel = Game.clashTurn === "p1_strike" ? "PLAYER 2" : "PLAYER 1";
+                    Game.bannerMessage = `${keeperLabel} (KEEPER): PRESS KEY 1-6 OR TAP ZONE TO DIVE!`;
+                    Game.bannerColor = "#facc15";
+                } else if (Game.phase === "aim_keeper") {
+                    Game.selectedKeeperZone = zoneIdx;
+                    triggerAnimatedClashKick(Game.selectedStrikerZone, zoneIdx, false, null);
+                }
+                return;
+            }
+
+            // Live Online Network Clash Mode
+            if (Game.mode === "clash_net" && (Game.phase === "aim_striker" || Game.phase === "aim_keeper")) {
+                submitNetworkChoice(zoneIdx);
+            }
+        }
+
+        // Pointer Hover & Click/Tap on Goal Zones
+        canvas.addEventListener("pointermove", (e) => {
+            const pt = clientToLogical(e.clientX, e.clientY);
+            let found = -1;
+            for (const z of ZONES) {
+                if (pt.x >= z.x && pt.x <= z.x + z.w && pt.y >= z.y && pt.y <= z.y + z.h) {
+                    found = z.idx;
+                    break;
+                }
+            }
+            Game.hoveredZone = found;
+            canvas.style.cursor = found >= 0 ? "pointer" : "default";
+        });
+
+        canvas.addEventListener("pointerdown", (e) => {
+            const pt = clientToLogical(e.clientX, e.clientY);
+            for (const z of ZONES) {
+                if (pt.x >= z.x && pt.x <= z.x + z.w && pt.y >= z.y && pt.y <= z.y + z.h) {
+                    handleZoneSelection(z.idx);
+                    return;
+                }
+            }
+            // If user taps left/right side of pitch in Campaign mode, step keeper there
+            if (Game.mode === "campaign") {
+                Game.keeper.targetX = Math.max(GOAL.x + 50, Math.min(GOAL.x + GOAL.w - 50, pt.x));
+                if (pt.y < GOAL.y + GOAL.h * 0.5) triggerKeeperVertical("jump");
+                else if (pt.y > GOAL.y + GOAL.h * 0.85) triggerKeeperVertical("slide");
+            }
+        });
+
+        // Keyboard Controls (Authentic Penalty Superstar Arrows + 1-6 Zone Hotkeys!)
+        window.addEventListener("keydown", (e) => {
+            if (document.activeElement && document.activeElement.tagName === "INPUT") return;
+
+            if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+                Keys.left = true;
+                e.preventDefault();
+            } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+                Keys.right = true;
+                e.preventDefault();
+            } else if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
+                triggerKeeperVertical("jump");
+                e.preventDefault();
+            } else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") {
+                triggerKeeperVertical("slide");
+                e.preventDefault();
+            } else if (e.key >= "1" && e.key <= "6") {
+                handleZoneSelection(parseInt(e.key, 10) - 1);
+            }
+        });
+
+        window.addEventListener("keyup", (e) => {
+            if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") Keys.left = false;
+            if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") Keys.right = false;
+        });
+
+        // Tactile On-Screen Arcade Buttons (Mouse & Touch Hold Support)
+        function bindHoldButton(id, onDown, onUp) {
+            const btn = document.getElementById(id);
+            const start = (ev) => { ev.preventDefault(); SoundFX.init(); onDown(); };
+            const end = (ev) => { ev.preventDefault(); if (onUp) onUp(); };
+            btn.addEventListener("mousedown", start);
+            btn.addEventListener("touchstart", start, { passive: false });
+            window.addEventListener("mouseup", end);
+            btn.addEventListener("touchend", end);
+        }
+        bindHoldButton("ctrlLeft", () => { Keys.left = true; }, () => { Keys.left = false; });
+        bindHoldButton("ctrlRight", () => { Keys.right = true; }, () => { Keys.right = false; });
+        bindHoldButton("ctrlJump", () => { triggerKeeperVertical("jump"); });
+        bindHoldButton("ctrlSlide", () => { triggerKeeperVertical("slide"); });
+
+        /* =========================================================================
+           12. UI BUTTONS & CLIPBOARD HANDLERS
+           ========================================================================= */
+        document.querySelectorAll(".league-btn").forEach((btn) => {
+            btn.addEventListener("click", () => startCampaignLeague(btn.getAttribute("data-league")));
+        });
+
+        document.getElementById("btnBotClash").addEventListener("click", startBotClash);
+        document.getElementById("btnLocalDuel").addEventListener("click", startLocalDuel);
+        document.getElementById("btnOpenLobby").addEventListener("click", openNetworkLobby);
+        document.getElementById("btnCloseLobby").addEventListener("click", () => {
+            document.getElementById("networkLobbyOverlay").classList.add("hidden");
+        });
+
+        document.getElementById("btnQuickMatchNet").addEventListener("click", quickMatchNetwork);
+        document.getElementById("btnCreateRoomNet").addEventListener("click", createNetworkRoom);
+        document.getElementById("btnJoinByCode").addEventListener("click", () => {
+            joinNetworkRoom(document.getElementById("joinCodeInput").value);
+        });
+
+        document.getElementById("btnCopyRoomCode").addEventListener("click", () => {
+            const code = document.getElementById("activeRoomCodeText").textContent;
+            // Use execCommand('copy') for reliable iFrame clipboard compatibility
+            const tempInput = document.createElement("textarea");
+            tempInput.value = code;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand("copy");
+            document.body.removeChild(tempInput);
+            showToast(`Copied Room Code: ${code}`);
+        });
+
+        document.getElementById("btnFillWithBot").addEventListener("click", async () => {
+            if (Game.netRoomId && currentUser && db) {
+                try {
+                    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'rooms', Game.netRoomId));
+                } catch (_) {}
+            }
+            document.getElementById("networkLobbyOverlay").classList.add("hidden");
+            startBotClash();
+        });
+
+        document.getElementById("btnCancelRoom").addEventListener("click", async () => {
+            if (Game.netRoomId && currentUser && db) {
+                try {
+                    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'rooms', Game.netRoomId));
+                } catch (_) {}
+            }
+            cleanupNetworkListeners();
+            document.getElementById("waitingRoomBanner").classList.add("hidden");
+        });
+
+        // Giant Charge Tactical Button in Clash Mode
+        document.getElementById("btnGiantTrigger").addEventListener("click", () => {
+            if (!Game.keeper.giantChargeAvailable) return;
+            Game.keeper.giantChargeAvailable = false;
+            Game.keeper.giantShotsLeft = 1;
+            document.getElementById("btnGiantTrigger").classList.add("hidden");
+            SoundFX.powerup();
+            spawnConfetti(Game.keeper.x, Game.keeper.y - 60, 25);
+            showToast("⚡ GIANT KEEPER ACTIVATED FOR THIS SAVE!");
+        });
+
+        // Menu, Modals & Rematch
+        document.getElementById("btnMenuHome").addEventListener("click", () => {
+            Game.mode = "menu";
+            document.getElementById("menuOverlay").classList.remove("hidden");
+            document.getElementById("resultOverlay").classList.add("hidden");
+            document.getElementById("networkLobbyOverlay").classList.add("hidden");
+        });
+
+        document.getElementById("btnResultMenu").addEventListener("click", () => {
+            Game.mode = "menu";
+            document.getElementById("resultOverlay").classList.add("hidden");
+            document.getElementById("menuOverlay").classList.remove("hidden");
+        });
+
+        document.getElementById("btnNextAction").addEventListener("click", () => {
+            const nextKey = LEAGUES[Game.leagueKey]?.next || "pro";
+            startCampaignLeague(nextKey);
+        });
+
+        document.getElementById("btnRematch").addEventListener("click", () => {
+            if (Game.mode === "campaign") startCampaignLeague(Game.leagueKey);
+            else if (Game.mode === "local_2p") startLocalDuel();
+            else if (Game.mode === "clash_net") {
+                document.getElementById("resultOverlay").classList.add("hidden");
+                openNetworkLobby();
+            } else startBotClash();
+        });
+
+        document.getElementById("btnResearch").addEventListener("click", () => {
+            document.getElementById("researchModal").classList.remove("hidden");
+        });
+        document.getElementById("btnCloseResearch").addEventListener("click", () => {
+            document.getElementById("researchModal").classList.add("hidden");
+        });
+
+        document.getElementById("btnLeaderboard").addEventListener("click", () => {
+            document.getElementById("leaderboardModal").classList.remove("hidden");
+        });
+        document.getElementById("btnCloseLeaderboard").addEventListener("click", () => {
+            document.getElementById("leaderboardModal").classList.add("hidden");
+        });
+
+        document.getElementById("btnSound").addEventListener("click", (e) => {
+            SoundFX.init();
+            SoundFX.enabled = !SoundFX.enabled;
+            e.currentTarget.textContent = SoundFX.enabled ? "🔊" : "🔇";
+            showToast(SoundFX.enabled ? "Stadium Audio Enabled" : "Audio Muted");
+        });
+
+        /* =========================================================================
+           13. BOOTSTRAP & WINDOW ONLOAD ANIMATION LOOP
+           ========================================================================= */
+        function gameLoop(nowMs) {
+            const dt = Math.min(0.05, (nowMs - lastFrameTime) / 1000);
+            lastFrameTime = nowMs;
+
+            updateGame(dt);
+            renderScene(nowMs / 1000);
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = function () {
+            resizeCanvas();
+            initFirebaseNetwork();
+            lastFrameTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
